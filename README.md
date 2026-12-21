@@ -88,6 +88,16 @@ GitHub builds the image on every push to `main` and publishes it to GitHub Conta
 
 After the first build, make sure the package is public: on GitHub open **your profile → Packages → wedding-rsvp → Package settings → Change visibility → Public**. Then servers can pull it without logging in.
 
+**Building and pushing by hand** (when GitHub Actions isn't available). Log in once with a classic token that has `write:packages` (`docker login ghcr.io -u bushmusi`), then run:
+
+```bash
+TAG=sha-$(git rev-parse --short HEAD)
+docker buildx build --platform linux/amd64 --load -t ghcr.io/bushmusi/wedding-rsvp:latest -t ghcr.io/bushmusi/wedding-rsvp:$TAG .
+docker push ghcr.io/bushmusi/wedding-rsvp:$TAG && docker push ghcr.io/bushmusi/wedding-rsvp:latest
+```
+
+This builds for normal (amd64) servers only. An ARM server would also need an arm64 image.
+
 **On the server** you need only `docker-compose.yml`, `Caddyfile`, `.env` and the `data/` folder:
 
 ```bash
