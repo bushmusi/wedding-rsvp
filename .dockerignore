@@ -9,3 +9,5 @@ photos-original
 Dockerfile
 docker-compose.yml
 Caddyfile
+docker-compose.build.yml
+.github

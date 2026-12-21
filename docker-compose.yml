@@ -1,9 +1,13 @@
-# Run:            docker compose up -d --build              → http://localhost:3001
-# With HTTPS:     DOMAIN=wedding.example.com docker compose --profile https up -d --build
+# On the server you only need this file, Caddyfile, .env and the data/ folder.
+#
+#   docker compose pull && docker compose up -d                 → http://SERVER:3001
+#   docker compose --profile https pull && docker compose --profile https up -d   (with DOMAIN in .env)
+#
+# Update to the newest image: run the same pull + up again.
+# .env holds the app settings; IMAGE can override which image to run.
 services:
   app:
-    build: .
-    image: bini-wedding
+    image: ${IMAGE:-ghcr.io/bushmusi/wedding-rsvp:latest}
     restart: unless-stopped
     init: true
     env_file: .env # ADMIN_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
@@ -23,7 +27,7 @@ services:
     restart: unless-stopped
     depends_on: [app]
     environment:
-      DOMAIN: ${DOMAIN:?Set DOMAIN, e.g. DOMAIN=wedding.example.com}
+      DOMAIN: ${DOMAIN:-localhost} # set DOMAIN in .env, e.g. DOMAIN=wedding.example.com
     ports:
       - "80:80"
       - "443:443"

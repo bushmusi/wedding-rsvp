@@ -84,16 +84,21 @@ Put it behind HTTPS (the voice recorder requires it). To move to Postgres later,
 
 ## Docker
 
+GitHub builds the image on every push to `main` and publishes it to GitHub Container Registry as **`ghcr.io/bushmusi/wedding-rsvp`** (tags `latest` and `sha-<commit>`). The image works on normal (amd64) and ARM (arm64, for example Oracle's free servers) machines. The workflow is in `.github/workflows/docker.yml` and needs no secrets.
+
+After the first build, make sure the package is public: on GitHub open **your profile → Packages → wedding-rsvp → Package settings → Change visibility → Public**. Then servers can pull it without logging in.
+
+**On the server** you need only `docker-compose.yml`, `Caddyfile`, `.env` and the `data/` folder:
+
 ```bash
-docker compose up -d --build        # site + API on http://localhost:3001
-docker compose logs -f app          # watch the logs
-docker compose down                 # stop
+docker compose pull && docker compose up -d                                   # http://SERVER:3001
+docker compose --profile https pull && docker compose --profile https up -d   # public HTTPS
+docker compose logs -f app                                                    # watch the logs
 ```
 
-- Settings come from `.env` (admin password, session secret, Telegram token and chat id).
-- The database, voice notes and photos waiting for Telegram are kept in `./data` on the host. **Back up that folder.** The container runs as user id 1000, so the folder must be writable by that user.
-- **Public HTTPS:** point your subdomain's DNS (an A record) at the server, open ports 80 and 443, then run
-  `DOMAIN=wedding.example.com docker compose --profile https up -d --build`.
-  Caddy gets and renews the certificate automatically.
+- `.env` holds the app settings (see `.env.example`), plus `DOMAIN=wedding.example.com` for HTTPS.
+- **Updating:** push to GitHub, wait for the "Docker image" action to finish, then run the same pull + up commands on the server.
+- **HTTPS:** point the domain's DNS (an A record) at the server and open ports 80 and 443. Caddy gets and renews the certificate automatically.
+- The database, voice notes and photos waiting for Telegram are kept in `./data` on the server. **Back up that folder.**
 - Run only **one** copy with the Telegram token at a time (for example, stop `npm run dev` locally). Two copies fight over the bot's messages.
-- After changing `src/config.js`, the photos or any code, rebuild with `docker compose up -d --build`.
+- To build from source instead of pulling: `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
