@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-parchment font-body text-ink antialiased;
+  overflow-x: hidden;
+}
+
+html[lang='am'] body,
+html[lang='am'] body * {
+  font-family: 'Noto Sans Ethiopic', sans-serif !important;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #1a1917;
+  color: #fff;
+  padding: 0.75rem 1.25rem;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes swing {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes swing-left {
+  0%, 100% { transform: rotate(2.5deg); }
+  50% { transform: rotate(-2.5deg); }
+}
+.flower-swing-right {
+  animation: swing 8s ease-in-out infinite;
+  transform-origin: top right;
+}
+.flower-swing-left {
+  animation: swing-left 8s ease-in-out infinite;
+  transform-origin: bottom left;
+}

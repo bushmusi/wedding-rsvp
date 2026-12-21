@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+.env
+.DS_Store
+*.log
+
+# full-size originals (private, large); web copies are in public/assets/photos
+photos-original/
