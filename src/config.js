@@ -29,7 +29,7 @@ export const config = {
 
   // Venue
   venue: {
-    name: { en: 'Next to Yohannes Kitfo', am: 'ዮሐንስ ክትፎ ጎን' },
+    name: { en: '22, next to Yohannes Kitfo', am: '22፣ ዮሐንስ ክትፎ ጎን' },
     address: { en: 'Addis Ababa, Ethiopia', am: 'አዲስ አበባ፣ ኢትዮጵያ' },
     lat: 9.010805,
     lng: 38.78432,
@@ -123,12 +123,14 @@ const calPlace = `${config.venue.name.en}, ${config.venue.address.en}`
 export const googleCalendarLink =
   `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calTitle)}` +
   `&dates=${utc(weddingDate)}/${utc(end)}&location=${encodeURIComponent(calPlace)}&details=${encodeURIComponent(mapsLink)}`
+// Calendar files need \ , ; escaped in text values
+const icsText = (v) => String(v).replace(/[\\,;]/g, (c) => `\\${c}`)
 export function downloadIcs() {
   const ics = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wedding//EN', 'BEGIN:VEVENT',
     `UID:${utc(weddingDate)}-wedding@invite`, `DTSTAMP:${utc(new Date())}`,
     `DTSTART:${utc(weddingDate)}`, `DTEND:${utc(end)}`,
-    `SUMMARY:${calTitle}`, `LOCATION:${calPlace}`, `DESCRIPTION:${mapsLink}`,
+    `SUMMARY:${icsText(calTitle)}`, `LOCATION:${icsText(calPlace)}`, `DESCRIPTION:${icsText(mapsLink)}`,
     'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n')
   const a = document.createElement('a')
