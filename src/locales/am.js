@@ -16,7 +16,7 @@ export default {
     date: dates.amShort,
     names: `${p1}\nእና\n${p2}`,
     scrollDown: 'ወደ ታች ይውረዱ',
-    verse: '«እግዚአብሔር ያጣመረውን ሰው አይለያየው።» — ማርቆስ 10፥9',
+    verse: '«እግዚአብሔር ያጣመረውን እንግዲህ ሰው አይለየው።» — ማርቆስ 10፥9',
   },
   welcome: {
     titleLine1: 'ሁለት ነፍሶች',
