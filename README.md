@@ -44,11 +44,11 @@ Data is stored in SQLite at `data/wedding.db` and voice notes in `data/voice/`. 
 ## How invitations work
 
 1. In **Admin → Guests**, type guests into the top row of the table, or click **Import list** to upload an Excel (.xlsx) or CSV file.
-   The import checks every row first (name, phone, seats, side, language, duplicates) and shows any problems before anything is saved.
+   The import checks every row first (name, phone, language, duplicates) and shows any problems before anything is saved.
    **Download the Excel template** from the same dialog to get the right columns.
 2. Click **Send** to open WhatsApp, Telegram or SMS with a ready-made message and the guest's personal link.
    Links are made from the guest's name, e.g. `/abebe-kebede` or `/dawit-tesfaye` (Amharic names are converted to Latin letters). You can change a link under **Edit**.
-3. The link shows the guest's name on the invitation envelope, greets them by name, limits guests to their reserved seats, and lets them change their reply later.
+3. The link shows the guest's name on the invitation envelope, greets them by name, and lets them change their reply later.
 4. Use **Remind** (or **Copy all reminders**) for guests who haven't replied.
 5. The RSVP deadline, open/close switch, and whether people without a link may reply are in **Admin → Settings**.
 

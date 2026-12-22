@@ -19,7 +19,7 @@ export function GuestProvider({ children }) {
     try {
       setSettings(await getPublicConfig())
     } catch {
-      setSettings({ rsvpOpen: true, deadline: null, allowOpenRsvp: true, openMaxGuests: 2, offline: true })
+      setSettings({ rsvpOpen: true, deadline: null, allowOpenRsvp: true, offline: true })
     }
     if (code) {
       try {

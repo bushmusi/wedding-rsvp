@@ -18,8 +18,8 @@ db.exec(`
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     phone TEXT NOT NULL DEFAULT '',
-    side TEXT NOT NULL DEFAULT '',          -- groom | bride | both | ''
-    max_guests INTEGER NOT NULL DEFAULT 2,
+    side TEXT NOT NULL DEFAULT '',          -- no longer used
+    max_guests INTEGER NOT NULL DEFAULT 2,  -- no longer used
     lang TEXT NOT NULL DEFAULT 'am',        -- language of the share message
     notes TEXT NOT NULL DEFAULT '',
     opened_at TEXT,
@@ -37,10 +37,10 @@ db.exec(`
     phone TEXT NOT NULL,
     attending INTEGER NOT NULL,             -- 1 yes, 0 no
     guests INTEGER NOT NULL DEFAULT 0,
-    side TEXT NOT NULL DEFAULT '',
-    dietary TEXT NOT NULL DEFAULT 'none',   -- none | fasting | vegetarian | other
-    dietary_note TEXT NOT NULL DEFAULT '',
-    transport INTEGER NOT NULL DEFAULT 0,
+    side TEXT NOT NULL DEFAULT '',          -- no longer used
+    dietary TEXT NOT NULL DEFAULT 'none',   -- no longer used
+    dietary_note TEXT NOT NULL DEFAULT '',  -- no longer used
+    transport INTEGER NOT NULL DEFAULT 0,   -- no longer used
     message TEXT NOT NULL DEFAULT '',
     message_hidden INTEGER NOT NULL DEFAULT 0,
     voice_file TEXT,
@@ -61,7 +61,6 @@ const DEFAULT_SETTINGS = {
   rsvp_deadline: '2027-01-07', // last day guests can reply (inclusive)
   rsvp_open: '1', // manual switch
   allow_open_rsvp: '1', // allow RSVPs from people without a personal link
-  open_rsvp_max_guests: '2',
 }
 const insertDefault = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)')
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insertDefault.run(k, v)
@@ -85,6 +84,14 @@ if (getSettings().readable_links !== '1') {
   const upd = db.prepare('UPDATE invites SET code = ? WHERE id = ?')
   for (const r of rows) upd.run(uniqueSlug(r.name, (c) => c !== r.code && codeTaken(c, r.id)), r.id)
   setSetting('readable_links', '1')
+}
+
+// One-time upgrade: seats, side, dietary and transport were removed. Each reply is now
+// a simple yes/no, so existing "yes" replies count as 1. (The old columns stay unused.)
+if (getSettings().simple_rsvp !== '1') {
+  db.exec('UPDATE responses SET guests = attending')
+  db.prepare("DELETE FROM settings WHERE key = 'open_rsvp_max_guests'").run()
+  setSetting('simple_rsvp', '1')
 }
 
 /** True if RSVPs are currently accepted (manual switch + deadline, Addis Ababa time). */

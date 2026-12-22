@@ -16,8 +16,6 @@ const STATUS = {
   no: { color: '#f47230', label: 'Declined' },
   pending: { color: '#00b894', label: 'Awaiting reply' },
 }
-const SIDE_LABEL = { groom: "Groom's side", bride: "Bride's side", both: 'Both', '': 'Not specified' }
-const DIET_LABEL = { none: 'No restrictions', fasting: 'Fasting', vegetarian: 'Vegetarian', other: 'Other' }
 
 const fmtWhen = (s) => {
   if (!s) return '—'
@@ -26,13 +24,12 @@ const fmtWhen = (s) => {
 }
 const statusOf = (inv) => (inv.response_id == null ? 'pending' : inv.attending === 1 ? 'yes' : 'no')
 
-function Badge({ status, guests }) {
+function Badge({ status }) {
   const s = STATUS[status]
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-800">
       <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden="true" />
       {s.label}
-      {status === 'yes' && guests ? ` · ${guests}` : ''}
     </span>
   )
 }
@@ -147,24 +144,6 @@ function Card({ title, children, action }) {
   )
 }
 
-function HBars({ rows, unit = 'guests' }) {
-  const max = Math.max(1, ...rows.map((r) => r.value))
-  if (!rows.length) return <p className="text-sm text-stone-500">No data yet.</p>
-  return (
-    <ul className="space-y-2.5">
-      {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[7.5rem_1fr_2.5rem] items-center gap-2 text-sm" title={`${r.label}: ${r.value} ${unit}`}>
-          <span className="truncate text-stone-700">{r.label}</span>
-          <span className="h-3 rounded-r bg-stone-100">
-            <span className="block h-3 rounded-r-[4px] bg-[#1F4D3F]" style={{ width: `${(r.value / max) * 100}%`, minWidth: r.value ? 4 : 0 }} />
-          </span>
-          <span className="text-right tabular-nums text-stone-900">{r.value}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function StatusBar({ counts }) {
   const total = counts.yes + counts.no + counts.pending
   return (
@@ -202,7 +181,7 @@ function DailyChart({ timeline }) {
             className="group flex h-full max-w-[40px] flex-1 items-end focus:outline-none"
             onMouseEnter={() => setHover(i)}
             onFocus={() => setHover(i)}
-            aria-label={`${d.day}: ${d.n} replies, ${d.guests} guests attending`}
+            aria-label={`${d.day}: ${d.n} replies, ${d.yes} coming`}
           >
             <span className={`block w-full rounded-t-[4px] ${hover === i ? 'bg-[#10261F]' : 'bg-[#1F4D3F]'}`} style={{ height: `${(d.n / max) * 100}%`, minHeight: 2 }} />
           </button>
@@ -216,7 +195,7 @@ function DailyChart({ timeline }) {
         <div className="pointer-events-none absolute -top-2 rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs text-white shadow" style={{ left: `${Math.min(80, (hover / days.length) * 100)}%` }}>
           <p className="font-semibold">{days[hover].day}</p>
           <p>
-            {days[hover].n} replies · {days[hover].guests} guests
+            {days[hover].n} replies · {days[hover].yes} coming
           </p>
         </div>
       )}
@@ -226,14 +205,14 @@ function DailyChart({ timeline }) {
 
 function Overview({ summary, goto }) {
   if (!summary) return <p className="text-stone-500">Loading…</p>
-  const { invites, responses: r, bySide, byDiet, timeline, recent, config: c } = summary
+  const { invites, responses: r, timeline, recent, config: c } = summary
   const daysLeft = Math.ceil((weddingDate - new Date()) / 86400000)
   const deadlineLeft = c.deadline ? Math.ceil((new Date(`${c.deadline}T23:59:59+03:00`) - new Date()) / 86400000) : null
   const pctReplied = invites.total ? Math.round((invites.responded / invites.total) * 100) : 0
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Guests coming" value={r.yesGuests} sub={`from ${r.yesHouseholds} replies · ${invites.seats} seats reserved`} />
+        <Tile label="Coming" value={r.yes} sub={`${r.no} can't come`} />
         <Tile label="Invitations" value={invites.total} sub={`${invites.shared} sent · ${invites.opened} opened`} />
         <Tile label="Replied" value={`${pctReplied}%`} sub={`${invites.responded} of ${invites.total} invitations`} />
         <Tile label="Wedding in" value={daysLeft > 0 ? `${daysLeft} days` : 'Today 🎉'} sub={dates.enLong} />
@@ -251,9 +230,9 @@ function Overview({ summary, goto }) {
               )
             }
           >
-            <StatusBar counts={{ yes: r.yesHouseholds, no: r.noHouseholds, pending: invites.pending }} />
+            <StatusBar counts={{ yes: r.yes, no: r.no, pending: invites.pending }} />
             <p className="mt-3 text-xs text-stone-500">
-              Counts are per invitation or reply, not per person. {r.openResponses > 0 && `${r.openResponses} replies came from guests without a personal link.`}
+              {r.openResponses > 0 ? `${r.openResponses} replies came from guests without a personal link.` : 'Each invitation counts once.'}
             </p>
           </Card>
         </div>
@@ -272,20 +251,19 @@ function Overview({ summary, goto }) {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card title="Attending guests by side">
-          <HBars rows={['groom', 'bride', 'both', ''].map((k) => ({ label: SIDE_LABEL[k], value: bySide.find((s) => s.side === k)?.guests || 0 })).filter((x) => x.value || x.label !== SIDE_LABEL[''])} />
-        </Card>
-        <Card title="Catering (attending guests)">
-          <HBars rows={['none', 'fasting', 'vegetarian', 'other'].map((k) => ({ label: DIET_LABEL[k], value: byDiet.find((s) => s.dietary === k)?.guests || 0 }))} />
-        </Card>
-        <Card title="Logistics">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Card title="Replies per day">
+            <DailyChart timeline={timeline} />
+          </Card>
+        </div>
+        <Card title="Replies">
           <dl className="space-y-2 text-sm">
             {[
-              ['Need transport', `${r.transportGuests} guests`],
+              ['Coming', r.yes],
+              ["Can't come", r.no],
               ['Voice notes', r.voiceNotes],
               ['Written wishes', r.messages],
-              ['Declined', `${r.noHouseholds} replies`],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between border-b border-stone-100 pb-2 last:border-0">
                 <dt className="text-stone-600">{k}</dt>
@@ -296,10 +274,7 @@ function Overview({ summary, goto }) {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Replies per day">
-          <DailyChart timeline={timeline} />
-        </Card>
+      <div>
         <Card
           title="Latest activity"
           action={
@@ -317,7 +292,7 @@ function Overview({ summary, goto }) {
                     {x.message && <p className="truncate text-stone-500">“{x.message}”</p>}
                   </div>
                   <div className="shrink-0 text-right">
-                    <Badge status={x.attending ? 'yes' : 'no'} guests={x.guests} />
+                    <Badge status={x.attending ? 'yes' : 'no'} />
                     <p className="mt-0.5 text-[11px] text-stone-400">{fmtWhen(x.updated_at)}</p>
                   </div>
                 </li>
@@ -333,7 +308,7 @@ function Overview({ summary, goto }) {
 }
 
 // ── guests (invites) ─────────────────────────────────────────
-const EMPTY_INVITE = { name: '', phone: '', max_guests: 2, side: '', lang: 'am', notes: '' }
+const EMPTY_INVITE = { name: '', phone: '', lang: 'am', notes: '' }
 
 function InviteForm({ initial, onSave, onCancel }) {
   const [f, setF] = useState({ ...EMPTY_INVITE, ...initial })
@@ -361,19 +336,6 @@ function InviteForm({ initial, onSave, onCancel }) {
         <div>
           <label className="mb-1 block text-sm text-stone-700">Phone</label>
           <input className={input} value={f.phone} onChange={set('phone')} placeholder="09…" inputMode="tel" />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm text-stone-700">Seats</label>
-          <input className={input} type="number" min={1} max={20} value={f.max_guests} onChange={set('max_guests')} />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm text-stone-700">Side</label>
-          <select className={input} value={f.side} onChange={set('side')}>
-            <option value="">Not specified</option>
-            <option value="groom">Groom's side</option>
-            <option value="bride">Bride's side</option>
-            <option value="both">Both</option>
-          </select>
         </div>
         <div>
           <label className="mb-1 block text-sm text-stone-700">Message language</label>
@@ -498,7 +460,7 @@ function ImportGuests({ invites, onDone, onCancel }) {
             </button>
             <div className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
               <p>
-                Columns: <b>Name</b> (required), <b>Phone</b>, <b>Seats</b>, <b>Side</b> (Groom / Bride / Both), <b>Language</b> (Amharic / English), <b>Notes</b>. Amharic headers like ስም and ስልክ work too.
+                Columns: <b>Name</b> (required), <b>Phone</b>, <b>Language</b> (Amharic / English), <b>Notes</b>. Amharic headers like ስም and ስልክ work too.
               </p>
               <button type="button" onClick={() => downloadTemplate().catch((e) => setErr(e.message))} className="mt-2 font-medium text-[#1F4D3F] hover:underline">
                 ⬇ Download the Excel template
@@ -507,7 +469,7 @@ function ImportGuests({ invites, onDone, onCancel }) {
           </>
         ) : (
           <>
-            <textarea className={`${input} h-48 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Name, Phone, Seats, Side, Language\nAbebe Kebede, 0911223344, 2, Groom\nTigist & Family, 0922334455, 4, Bride, English'} />
+            <textarea className={`${input} h-48 font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Name, Phone, Language\nAbebe Kebede, 0911223344\nTigist & Family, 0922334455, English'} />
             <p className="text-xs text-stone-500">One guest per line, separated by commas or tabs. You can paste straight from Excel or Google Sheets.</p>
           </>
         )}
@@ -541,7 +503,7 @@ function ImportGuests({ invites, onDone, onCancel }) {
         {summary.duplicates > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">⚠ {summary.duplicates} possible duplicates</span>}
       </div>
       {summary.tooMany && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">This list has more than {MAX_ROWS} guests. Please split it into smaller files.</p>}
-      {!result.hasHeader && <p className="text-xs text-stone-500">No header row found, so columns are read in this order: Name, Phone, Seats, Side, Language, Notes.</p>}
+      {!result.hasHeader && <p className="text-xs text-stone-500">No header row found, so columns are read in this order: Name, Phone, Language, Notes.</p>}
 
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
@@ -557,14 +519,12 @@ function ImportGuests({ invites, onDone, onCancel }) {
       </div>
 
       <div className="max-h-[48vh] overflow-auto rounded-xl border border-stone-200">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[620px] text-left text-sm">
           <thead className="sticky top-0 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Name</th>
               <th className="px-3 py-2 font-medium">Phone</th>
-              <th className="px-3 py-2 font-medium">Seats</th>
-              <th className="px-3 py-2 font-medium">Side</th>
               <th className="px-3 py-2 font-medium">Lang</th>
               <th className="px-3 py-2 font-medium">Check</th>
             </tr>
@@ -578,8 +538,6 @@ function ImportGuests({ invites, onDone, onCancel }) {
                   <td className="px-3 py-2 tabular-nums text-stone-500">{r.line}</td>
                   <td className="px-3 py-2 font-medium">{r.data.name || <span className="italic text-red-600">missing</span>}</td>
                   <td className="px-3 py-2 tabular-nums">{r.data.phone || '—'}</td>
-                  <td className="px-3 py-2 tabular-nums">{r.data.max_guests}</td>
-                  <td className="px-3 py-2">{r.data.side ? SIDE_LABEL[r.data.side].replace(' side', '') : '—'}</td>
                   <td className="px-3 py-2">{r.data.lang === 'en' ? 'EN' : 'AM'}</td>
                   <td className="px-3 py-2 text-xs">
                     {r.errors.map((m) => (
@@ -684,8 +642,8 @@ function AddGuestRow({ invites, onAdded, toast }) {
     try {
       const { invite } = await adminRequest('/invites', { method: 'POST', body: JSON.stringify(row) })
       toast(`${invite.name} added`)
-      // Fresh row; keep side & language since guests are usually entered in batches
-      setF((x) => ({ ...EMPTY_INVITE, side: x.side, lang: x.lang }))
+      // Fresh row; keep the language since guests are usually entered in batches
+      setF((x) => ({ ...EMPTY_INVITE, lang: x.lang }))
       onAdded(invite)
       nameRef.current?.focus()
     } catch (e) {
@@ -710,17 +668,6 @@ function AddGuestRow({ invites, onAdded, toast }) {
       </td>
       <td className={cell}>
         <input form="add-guest" className={field} value={f.phone} onChange={set('phone')} placeholder="09…" inputMode="tel" aria-label="Phone" />
-      </td>
-      <td className={cell}>
-        <input form="add-guest" className={`${field} w-16`} type="number" min={1} max={20} value={f.max_guests} onChange={set('max_guests')} aria-label="Seats" />
-      </td>
-      <td className={cell}>
-        <select form="add-guest" className={field} value={f.side} onChange={set('side')} aria-label="Side">
-          <option value="">—</option>
-          <option value="groom">Groom's</option>
-          <option value="bride">Bride's</option>
-          <option value="both">Both</option>
-        </select>
       </td>
       <td className={cell}>
         <select form="add-guest" className={field} value={f.lang} onChange={set('lang')} aria-label="Message language">
@@ -826,13 +773,11 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-        <table className="w-full min-w-[1120px] text-left text-sm">
+        <table className="w-full min-w-[920px] text-left text-sm">
           <thead className="bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="w-36 px-2 py-3 font-medium">Phone</th>
-              <th className="w-20 px-2 py-3 font-medium">Seats</th>
-              <th className="w-28 px-2 py-3 font-medium">Side</th>
               <th className="w-32 px-2 py-3 font-medium">Language</th>
               <th className="w-44 px-2 py-3 font-medium">Status</th>
               <th className="w-[340px] px-4 py-3 text-right font-medium">Actions</th>
@@ -842,7 +787,7 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
             <AddGuestRow invites={invites} onAdded={onAdded} toast={toast} />
             {list.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-stone-500">
+                <td colSpan={5} className="px-4 py-10 text-center text-stone-500">
                   {invites.length ? 'No guests match this filter.' : 'No guests yet. Type a name in the row above and press Enter, or import a list.'}
                 </td>
               </tr>
@@ -857,11 +802,9 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
                     {inv.notes && <p className="mt-0.5 text-xs italic text-stone-400">{inv.notes}</p>}
                   </td>
                   <td className="px-2 py-3 tabular-nums text-stone-700">{inv.phone || <span className="text-stone-300">—</span>}</td>
-                  <td className="px-2 py-3 tabular-nums text-stone-800">{st === 'yes' ? `${inv.guests} / ${inv.max_guests}` : inv.max_guests}</td>
-                  <td className="px-2 py-3 text-stone-700">{inv.side ? SIDE_LABEL[inv.side].replace(' side', '') : <span className="text-stone-300">—</span>}</td>
                   <td className="px-2 py-3 text-stone-700">{inv.lang === 'en' ? 'English' : 'Amharic'}</td>
                   <td className="px-2 py-3">
-                    <Badge status={st} guests={inv.guests} />
+                    <Badge status={st} />
                     <p className="mt-1 text-[11px] leading-snug text-stone-500">
                       {inv.shared_at ? 'Sent' : 'Not sent'} · {inv.opened_at ? `opened ${inv.open_count}×` : 'not opened'}
                       {inv.reminded_count > 0 && ` · reminded ${inv.reminded_count}×`}
@@ -927,7 +870,6 @@ function Responses({ responses, reload, toast }) {
   const list = responses.filter((r) => {
     if (filter === 'yes' && !r.attending) return false
     if (filter === 'no' && r.attending) return false
-    if (filter === 'transport' && !(r.attending && r.transport)) return false
     if (filter === 'voice' && !r.voice_file) return false
     if (filter === 'open' && r.invite_id) return false
     const term = q.trim().toLowerCase()
@@ -940,7 +882,7 @@ function Responses({ responses, reload, toast }) {
     reload()
   }
   const saveEdit = async () => {
-    await adminRequest(`/responses/${editing.id}`, { method: 'PUT', body: JSON.stringify({ attending: editing.attending ? 'yes' : 'no', guests: editing.guests }) })
+    await adminRequest(`/responses/${editing.id}`, { method: 'PUT', body: JSON.stringify({ attending: editing.attending ? 'yes' : 'no' }) })
     setEditing(null)
     toast('Saved')
     reload()
@@ -954,7 +896,6 @@ function Responses({ responses, reload, toast }) {
             ['all', 'All'],
             ['yes', 'Attending'],
             ['no', 'Declined'],
-            ['transport', 'Needs transport'],
             ['voice', 'Voice notes'],
             ['open', 'No personal link'],
           ].map(([k, l]) => (
@@ -980,17 +921,9 @@ function Responses({ responses, reload, toast }) {
                     {r.invite_name ? ` · invite: ${r.invite_name}` : ' · no personal link'}
                   </p>
                 </div>
-                <Badge status={r.attending ? 'yes' : 'no'} guests={r.guests} />
+                <Badge status={r.attending ? 'yes' : 'no'} />
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                {r.side && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">{SIDE_LABEL[r.side]}</span>}
-                {r.attending === 1 && r.dietary !== 'none' && (
-                  <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">
-                    {DIET_LABEL[r.dietary]}
-                    {r.dietary_note && `: ${r.dietary_note}`}
-                  </span>
-                )}
-                {r.attending === 1 && r.transport === 1 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">🚌 Transport</span>}
                 {r.message_hidden === 1 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-stone-700">Wish hidden</span>}
               </div>
               {r.message && <p className="mt-2 text-sm text-stone-700">“{r.message}”</p>}
@@ -1014,15 +947,9 @@ function Responses({ responses, reload, toast }) {
         <Modal title={`Edit reply from ${editing.name}`} onClose={() => setEditing(null)}>
           <div className="space-y-3">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={!!editing.attending} onChange={(e) => setEditing((x) => ({ ...x, attending: e.target.checked ? 1 : 0, guests: e.target.checked ? Math.max(1, x.guests) : 0 }))} className="h-4 w-4 accent-[#1F4D3F]" />
+              <input type="checkbox" checked={!!editing.attending} onChange={(e) => setEditing((x) => ({ ...x, attending: e.target.checked ? 1 : 0 }))} className="h-4 w-4 accent-[#1F4D3F]" />
               Attending
             </label>
-            {!!editing.attending && (
-              <div>
-                <label className="mb-1 block text-sm text-stone-700">Number of guests</label>
-                <input type="number" min={1} max={20} className={input} value={editing.guests} onChange={(e) => setEditing((x) => ({ ...x, guests: e.target.value }))} />
-              </div>
-            )}
             <div className="flex justify-end gap-2">
               <button className={btnGhost} onClick={() => setEditing(null)}>
                 Cancel
@@ -1112,12 +1039,6 @@ function Settings({ reload, toast }) {
           </div>
           <Toggle k="rsvp_open" label="Accept RSVPs" hint="Turn off to close the form immediately, regardless of the deadline." />
           <Toggle k="allow_open_rsvp" label="Allow guests without a personal link" hint="When off, only people with a personal invitation link can reply." />
-          <div className="py-3">
-            <label htmlFor="omax" className="block text-sm font-medium text-stone-900">
-              Seats for guests without a personal link
-            </label>
-            <input id="omax" type="number" min={1} max={20} className={`${input} mt-2 max-w-[6rem]`} value={s.open_rsvp_max_guests} onChange={(e) => setS((x) => ({ ...x, open_rsvp_max_guests: e.target.value }))} onBlur={() => save({ open_rsvp_max_guests: s.open_rsvp_max_guests })} />
-          </div>
         </div>
       </Card>
       <Card title="Data">
@@ -1174,7 +1095,7 @@ function Photos({ toast }) {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Telegram connection">
           <p className={`mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm ${tgs.ready ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
-            {tgs.ready ? '✓ Connected: guests can upload photos' : 'Not connected yet: the upload box is hidden from guests'}
+            {tgs.ready ? '✓ Connected: photos sent to the bot reach your group' : 'Not connected yet: photos sent to the bot cannot be delivered'}
           </p>
           <ol className="space-y-2 text-sm">
             {steps.map(([ok, text], i) => (

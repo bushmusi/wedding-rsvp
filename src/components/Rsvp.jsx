@@ -6,7 +6,7 @@ import { formatDay } from '../config'
 import { useGuest } from '../guest'
 import TornEdge from './TornEdge'
 
-const EMPTY = { name: '', phone: '', attending: 'yes', guests: 1, side: '', dietary: 'none', dietaryNote: '', transport: false, message: '', website: '' }
+const EMPTY = { name: '', phone: '', attending: 'yes', message: '', website: '' }
 const inputCls =
   'w-full rounded-md border border-gold/50 bg-white px-3 py-2.5 font-body text-sm sm:text-base text-ink focus:border-gold focus:ring-1 focus:ring-gold outline-none transition-colors'
 
@@ -37,7 +37,6 @@ export default function Rsvp() {
   const chunksRef = useRef([])
   const timerRef = useRef(null)
 
-  const maxGuests = invite ? invite.maxGuests : settings?.openMaxGuests || 2
   const existing = invite?.response
 
   // Personal link: open the form automatically and pre-fill it (or the previous answer)
@@ -49,11 +48,6 @@ export default function Rsvp() {
       name: r?.name || invite.name || '',
       phone: r?.phone || invite.phone || '',
       attending: r?.attending || 'yes',
-      guests: r ? Math.max(1, r.guests || 1) : Math.min(invite.maxGuests, 1),
-      side: r?.side || invite.side || '',
-      dietary: r?.dietary || 'none',
-      dietaryNote: r?.dietaryNote || '',
-      transport: !!r?.transport,
       message: r?.message || '',
     }))
     setOpen(true)
@@ -143,8 +137,6 @@ export default function Rsvp() {
       const res = await submitRsvp({
         ...form,
         code: code || undefined,
-        // No guest-count question: a personal invitation counts its reserved seats, the open link counts 1
-        guests: form.attending === 'yes' ? (invite ? invite.maxGuests : 1) : 0,
         lang,
         audioBase64,
         audioMimeType,
@@ -198,7 +190,6 @@ export default function Rsvp() {
         >
           {t('rsvp.formTitle')}
         </motion.h2>
-        {invite && <p className="mt-2 font-body italic text-ink/70">{t('rsvp.seats', { count: invite.maxGuests })}</p>}
         {settings?.rsvpOpen && settings.deadline && (
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 font-body text-sm text-emerald-900">
             <span aria-hidden="true">⏳</span>
@@ -264,7 +255,7 @@ export default function Rsvp() {
                   {existing && (
                     <p className="rounded-xl bg-emerald-50 px-4 py-3 font-body text-sm text-emerald-900">
                       {t('rsvp.alreadyReplied', {
-                        status: existing.attending === 'yes' ? t('rsvp.statusYes', { count: existing.guests }) : t('rsvp.statusNo'),
+                        status: existing.attending === 'yes' ? t('rsvp.statusYes') : t('rsvp.statusNo'),
                       })}
                     </p>
                   )}

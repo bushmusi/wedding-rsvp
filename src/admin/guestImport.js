@@ -1,25 +1,19 @@
 // Read a guest list from Excel / CSV / pasted text, then validate every row before import.
 
 export const MAX_ROWS = 1000
-export const COLUMNS = ['name', 'phone', 'seats', 'side', 'lang', 'notes']
-export const COLUMN_LABELS = { name: 'Name', phone: 'Phone', seats: 'Seats', side: 'Side', lang: 'Language', notes: 'Notes' }
+export const COLUMNS = ['name', 'phone', 'lang', 'notes']
+export const COLUMN_LABELS = { name: 'Name', phone: 'Phone', lang: 'Language', notes: 'Notes' }
 
-// Header names we recognise (English + Amharic), compared lower-case without spaces/punctuation
+// Header names we recognise (English + Amharic), compared lower-case without spaces/punctuation.
+// Any other column (e.g. Seats or Side in older lists) is ignored.
 const HEADER_ALIASES = {
   name: ['name', 'fullname', 'guest', 'guestname', 'guests name', 'invitee', 'invitationname', 'ስም', 'ሙሉስም', 'የእንግዳስም'],
   phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone', 'cell', 'ስልክ', 'ስልክቁጥር'],
-  seats: ['seats', 'seat', 'guests', 'maxguests', 'numberofguests', 'people', 'count', 'pax', 'ብዛት', 'ቦታ', 'የእንግዶችብዛት'],
-  side: ['side', 'family', 'guestof', 'ወገን'],
   lang: ['language', 'lang', 'messagelanguage', 'ቋንቋ'],
   notes: ['notes', 'note', 'comment', 'comments', 'remark', 'ማስታወሻ'],
 }
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s_.'’()-]/g, '')
 
-const SIDE_VALUES = {
-  groom: ['groom', 'grooms', 'groomside', 'groomsside', 'g', 'ሙሽራ', 'የሙሽራ', 'ሙሽራው', 'የሙሽራው', 'የሙሽራውወገን'],
-  bride: ['bride', 'brides', 'brideside', 'bridesside', 'b', 'ሙሽሪት', 'የሙሽሪት', 'ሙሽራዋ', 'የሙሽሪትወገን'],
-  both: ['both', 'bothsides', 'ሁለቱም', 'የሁለቱም'],
-}
 const LANG_VALUES = {
   am: ['am', 'amh', 'amharic', 'አማርኛ'],
   en: ['en', 'eng', 'english', 'እንግሊዝኛ'],
@@ -116,7 +110,7 @@ function mapColumns(rows) {
 
 /**
  * Validate every row. Returns { rows, summary, hasHeader } where each row is
- * { line, data: {name, phone, max_guests, side, lang, notes}, errors[], warnings[], duplicate }.
+ * { line, data: {name, phone, lang, notes}, errors[], warnings[], duplicate }.
  */
 export function validateGuests(rawRows, existing = []) {
   const { map, hasHeader } = mapColumns(rawRows)
@@ -143,16 +137,6 @@ export function validateGuests(rawRows, existing = []) {
     if (p.error) errors.push(p.error)
     if (p.warning) warnings.push(p.warning)
 
-    let seats = 2
-    const seatsRaw = get('seats')
-    if (seatsRaw === '') warnings.push('No seats given, using 2')
-    else if (!/^\d+(\.0+)?$/.test(seatsRaw)) errors.push(`Seats “${seatsRaw}” must be a whole number`)
-    else if ((seats = parseInt(seatsRaw, 10)) < 1 || seats > 20) errors.push('Seats must be between 1 and 20')
-
-    const sideRaw = get('side')
-    const side = sideRaw ? lookup(SIDE_VALUES, sideRaw) : ''
-    if (side === undefined) errors.push(`Side “${sideRaw}” should be Groom, Bride or Both`)
-
     const langRaw = get('lang')
     const lang = langRaw ? lookup(LANG_VALUES, langRaw) : 'am'
     if (lang === undefined) errors.push(`Language “${langRaw}” should be Amharic or English`)
@@ -170,7 +154,7 @@ export function validateGuests(rawRows, existing = []) {
     if (p.phone && !seenPhone.has(p.phone)) seenPhone.set(p.phone, line)
     if (key && !seenName.has(key)) seenName.set(key, line)
 
-    rows.push({ line, data: { name, phone: p.phone || '', max_guests: seats, side: side || '', lang: lang || 'am', notes }, errors, warnings, duplicate })
+    rows.push({ line, data: { name, phone: p.phone || '', lang: lang || 'am', notes }, errors, warnings, duplicate })
   })
 
   const summary = {
@@ -188,10 +172,10 @@ export async function downloadTemplate() {
   const { default: writeExcelFile } = await import('write-excel-file/browser')
   const head = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#D6E5DE' })
   const data = [
-    ['Name', 'Phone', 'Seats', 'Side', 'Language', 'Notes'].map(head),
-    ['Abebe Kebede & Family', '0911223344', 4, 'Groom', 'Amharic', 'Uncle'],
-    ['ትዕግስት ኃይሉ', '0922334455', 2, 'Bride', 'Amharic', ''],
-    ['John Smith', '+14155550123', 1, 'Both', 'English', 'Colleague'],
+    ['Name', 'Phone', 'Language', 'Notes'].map(head),
+    ['Abebe Kebede & Family', '0911223344', 'Amharic', 'Uncle'],
+    ['ትዕግስት ኃይሉ', '0922334455', 'Amharic', ''],
+    ['John Smith', '+14155550123', 'English', 'Colleague'],
   ]
-  await writeExcelFile(data, { columns: [{ width: 28 }, { width: 16 }, { width: 8 }, { width: 10 }, { width: 12 }, { width: 24 }] }).toFile('guest-list-template.xlsx')
+  await writeExcelFile(data, { columns: [{ width: 28 }, { width: 16 }, { width: 12 }, { width: 24 }] }).toFile('guest-list-template.xlsx')
 }

@@ -14,12 +14,6 @@ app.use(express.json({ limit: '15mb' }))
 
 // ── helpers ──────────────────────────────────────────────────
 const str = (v, max) => String(v ?? '').trim().slice(0, max)
-const int = (v, min, max, dflt) => {
-  const n = parseInt(v, 10)
-  return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : dflt
-}
-const SIDES = ['groom', 'bride', 'both', '']
-const DIETS = ['none', 'fasting', 'vegetarian', 'other']
 const PHONE_RE = /^[+()\d\s-]{7,20}$/
 const normPhone = (p) => str(p, 30).replace(/[^\d+]/g, '')
 
@@ -41,7 +35,6 @@ function publicConfig() {
     rsvpOpen: rsvpIsOpen(s),
     deadline: s.rsvp_deadline || null,
     allowOpenRsvp: s.allow_open_rsvp === '1',
-    openMaxGuests: int(s.open_rsvp_max_guests, 1, 20, 2),
     photoUpload: telegram.ready(),
     photoLimits: { files: LIMITS.filesPerBatch, fileMB: Math.round(LIMITS.fileBytes / 1048576) },
     telegramBot: telegram.username || null,
@@ -52,11 +45,6 @@ function responseOut(r) {
   if (!r) return null
   return {
     attending: r.attending === 1 ? 'yes' : 'no',
-    guests: r.guests,
-    side: r.side,
-    dietary: r.dietary,
-    dietaryNote: r.dietary_note,
-    transport: r.transport === 1,
     message: r.message,
     name: r.name,
     phone: r.phone,
@@ -72,7 +60,7 @@ app.get('/api/invite/:code', rateLimit(60, 60_000), (req, res) => {
   if (!inv) return res.status(404).json({ error: 'Invitation not found' })
   db.prepare("UPDATE invites SET open_count = open_count + 1, opened_at = COALESCE(opened_at, datetime('now')) WHERE id = ?").run(inv.id)
   const resp = db.prepare('SELECT * FROM responses WHERE invite_id = ?').get(inv.id)
-  res.json({ name: inv.name, phone: inv.phone, side: inv.side, maxGuests: inv.max_guests, response: responseOut(resp) })
+  res.json({ name: inv.name, phone: inv.phone, response: responseOut(resp) })
 })
 
 app.post('/api/rsvp', rateLimit(20, 3600_000), (req, res) => {
@@ -95,12 +83,6 @@ app.post('/api/rsvp', rateLimit(20, 3600_000), (req, res) => {
   if (!PHONE_RE.test(phone)) return res.status(400).json({ status: 'error', message: 'Please enter a valid phone number.' })
 
   const attending = b.attending === 'no' ? 0 : 1
-  const maxGuests = invite ? invite.max_guests : cfg.openMaxGuests
-  const guests = attending ? int(b.guests, 1, maxGuests, 1) : 0
-  const side = SIDES.includes(b.side) ? b.side : invite?.side || ''
-  const dietary = DIETS.includes(b.dietary) ? b.dietary : 'none'
-  const dietaryNote = dietary === 'other' ? str(b.dietaryNote, 200) : ''
-  const transport = attending && b.transport ? 1 : 0
   const message = str(b.message, 1000)
   const lang = b.lang === 'am' ? 'am' : 'en'
 
@@ -120,16 +102,17 @@ app.post('/api/rsvp', rateLimit(20, 3600_000), (req, res) => {
     fs.writeFileSync(path.join(VOICE_DIR, voiceFile), buf)
   }
 
-  const vals = [name, phone, attending, guests, side, dietary, dietaryNote, transport, message, voiceFile, voiceMime, lang]
+  // Each reply is one yes/no (the guests column just mirrors it: 1 = coming, 0 = not)
+  const vals = [name, phone, attending, attending, message, voiceFile, voiceMime, lang]
   if (existing) {
     db.prepare(
-      `UPDATE responses SET name=?, phone=?, attending=?, guests=?, side=?, dietary=?, dietary_note=?, transport=?, message=?,
+      `UPDATE responses SET name=?, phone=?, attending=?, guests=?, message=?,
        voice_file=?, voice_mime=?, lang=?, updated_at=datetime('now') WHERE id=?`,
     ).run(...vals, existing.id)
   } else {
     db.prepare(
-      `INSERT INTO responses (name, phone, attending, guests, side, dietary, dietary_note, transport, message, voice_file, voice_mime, lang, invite_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO responses (name, phone, attending, guests, message, voice_file, voice_mime, lang, invite_id)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
     ).run(...vals, invite ? invite.id : null)
   }
   res.json({ status: 'success', updated: !!existing })
@@ -157,31 +140,25 @@ app.use('/api/admin/photos', photoAdminRoutes())
 
 app.get('/api/admin/summary', (req, res) => {
   const one = (sql) => db.prepare(sql).get()
-  const inv = one(`SELECT COUNT(*) total, COALESCE(SUM(max_guests),0) seats,
+  const inv = one(`SELECT COUNT(*) total,
       SUM(CASE WHEN opened_at IS NOT NULL THEN 1 ELSE 0 END) opened,
       SUM(CASE WHEN shared_at IS NOT NULL THEN 1 ELSE 0 END) shared FROM invites`)
   const invResponded = one('SELECT COUNT(*) n FROM responses WHERE invite_id IS NOT NULL').n
   const r = one(`SELECT COUNT(*) total,
-      SUM(CASE WHEN attending=1 THEN 1 ELSE 0 END) yesHouseholds,
-      COALESCE(SUM(CASE WHEN attending=1 THEN guests ELSE 0 END),0) yesGuests,
-      SUM(CASE WHEN attending=0 THEN 1 ELSE 0 END) noHouseholds,
+      SUM(CASE WHEN attending=1 THEN 1 ELSE 0 END) yes,
+      SUM(CASE WHEN attending=0 THEN 1 ELSE 0 END) no,
       SUM(CASE WHEN invite_id IS NULL THEN 1 ELSE 0 END) openResponses,
-      COALESCE(SUM(CASE WHEN attending=1 AND transport=1 THEN guests ELSE 0 END),0) transportGuests,
       SUM(CASE WHEN voice_file IS NOT NULL THEN 1 ELSE 0 END) voiceNotes,
       SUM(CASE WHEN message <> '' THEN 1 ELSE 0 END) messages FROM responses`)
-  const bySide = db.prepare("SELECT side, COALESCE(SUM(guests),0) guests FROM responses WHERE attending=1 GROUP BY side").all()
-  const byDiet = db.prepare('SELECT dietary, COALESCE(SUM(guests),0) guests FROM responses WHERE attending=1 GROUP BY dietary').all()
   const timeline = db
-    .prepare("SELECT date(created_at) day, COUNT(*) n, COALESCE(SUM(CASE WHEN attending=1 THEN guests ELSE 0 END),0) guests FROM responses GROUP BY day ORDER BY day")
+    .prepare("SELECT date(created_at) day, COUNT(*) n, COALESCE(SUM(CASE WHEN attending=1 THEN 1 ELSE 0 END),0) yes FROM responses GROUP BY day ORDER BY day")
     .all()
   const recent = db
-    .prepare('SELECT r.id, r.name, r.attending, r.guests, r.message, r.updated_at, r.invite_id FROM responses r ORDER BY r.updated_at DESC LIMIT 8')
+    .prepare('SELECT r.id, r.name, r.attending, r.message, r.updated_at, r.invite_id FROM responses r ORDER BY r.updated_at DESC LIMIT 8')
     .all()
   res.json({
-    invites: { total: inv.total, seats: inv.seats, opened: inv.opened || 0, shared: inv.shared || 0, responded: invResponded, pending: inv.total - invResponded },
+    invites: { total: inv.total, opened: inv.opened || 0, shared: inv.shared || 0, responded: invResponded, pending: inv.total - invResponded },
     responses: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v || 0])),
-    bySide,
-    byDiet,
     timeline,
     recent,
     config: publicConfig(),
@@ -189,7 +166,7 @@ app.get('/api/admin/summary', (req, res) => {
 })
 
 const INVITE_LIST_SQL = `
-  SELECT i.*, r.id AS response_id, r.attending, r.guests, r.updated_at AS responded_at
+  SELECT i.*, r.id AS response_id, r.attending, r.updated_at AS responded_at
   FROM invites i LEFT JOIN responses r ON r.invite_id = i.id`
 
 app.get('/api/admin/invites', (req, res) => {
@@ -200,8 +177,6 @@ function inviteFields(b) {
   return {
     name: str(b.name, 120),
     phone: str(b.phone, 30),
-    side: SIDES.includes(b.side) ? b.side : '',
-    max_guests: int(b.max_guests ?? b.maxGuests, 1, 20, 2),
     lang: b.lang === 'en' ? 'en' : 'am',
     notes: str(b.notes, 500),
   }
@@ -211,21 +186,21 @@ app.post('/api/admin/invites', (req, res) => {
   const f = inviteFields(req.body || {})
   if (!f.name) return res.status(400).json({ error: 'Name is required' })
   const { lastInsertRowid } = db
-    .prepare('INSERT INTO invites (code, name, phone, side, max_guests, lang, notes) VALUES (?,?,?,?,?,?,?)')
-    .run(newCode(f.name), f.name, f.phone, f.side, f.max_guests, f.lang, f.notes)
+    .prepare('INSERT INTO invites (code, name, phone, lang, notes) VALUES (?,?,?,?,?)')
+    .run(newCode(f.name), f.name, f.phone, f.lang, f.notes)
   res.json({ invite: db.prepare(`${INVITE_LIST_SQL} WHERE i.id = ?`).get(lastInsertRowid) })
 })
 
 app.post('/api/admin/invites/bulk', (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 1000) : []
-  const stmt = db.prepare('INSERT INTO invites (code, name, phone, side, max_guests, lang, notes) VALUES (?,?,?,?,?,?,?)')
+  const stmt = db.prepare('INSERT INTO invites (code, name, phone, lang, notes) VALUES (?,?,?,?,?)')
   let added = 0
   db.exec('BEGIN')
   try {
     for (const row of rows) {
       const f = inviteFields(row)
       if (!f.name) continue
-      stmt.run(newCode(f.name), f.name, f.phone, f.side, f.max_guests, f.lang, f.notes)
+      stmt.run(newCode(f.name), f.name, f.phone, f.lang, f.notes)
       added++
     }
     db.exec('COMMIT')
@@ -247,7 +222,7 @@ app.put('/api/admin/invites/:id', (req, res) => {
     if (codeTaken(code, Number(req.params.id))) return res.status(409).json({ error: `/${code} is already used by another guest` })
     db.prepare('UPDATE invites SET code=? WHERE id=?').run(code, req.params.id)
   }
-  db.prepare('UPDATE invites SET name=?, phone=?, side=?, max_guests=?, lang=?, notes=? WHERE id=?').run(f.name, f.phone, f.side, f.max_guests, f.lang, f.notes, req.params.id)
+  db.prepare('UPDATE invites SET name=?, phone=?, lang=?, notes=? WHERE id=?').run(f.name, f.phone, f.lang, f.notes, req.params.id)
   res.json({ invite: db.prepare(`${INVITE_LIST_SQL} WHERE i.id = ?`).get(req.params.id) })
 })
 
@@ -266,7 +241,7 @@ app.post('/api/admin/invites/:id/reminded', (req, res) => {
 })
 
 const RESPONSE_LIST_SQL = `
-  SELECT r.*, i.code AS invite_code, i.name AS invite_name, i.max_guests
+  SELECT r.*, i.code AS invite_code, i.name AS invite_name
   FROM responses r LEFT JOIN invites i ON i.id = r.invite_id`
 
 app.get('/api/admin/responses', (req, res) => {
@@ -278,9 +253,8 @@ app.put('/api/admin/responses/:id', (req, res) => {
   const cur = db.prepare('SELECT * FROM responses WHERE id = ?').get(req.params.id)
   if (!cur) return res.status(404).json({ error: 'Not found' })
   const attending = b.attending === undefined ? cur.attending : b.attending === 'no' || b.attending === 0 ? 0 : 1
-  const guests = attending ? int(b.guests ?? cur.guests, 1, 20, 1) : 0
   const hidden = b.message_hidden === undefined ? cur.message_hidden : b.message_hidden ? 1 : 0
-  db.prepare("UPDATE responses SET attending=?, guests=?, message_hidden=?, updated_at=updated_at WHERE id=?").run(attending, guests, hidden, cur.id)
+  db.prepare("UPDATE responses SET attending=?, guests=?, message_hidden=?, updated_at=updated_at WHERE id=?").run(attending, attending, hidden, cur.id)
   res.json({ response: db.prepare(`${RESPONSE_LIST_SQL} WHERE r.id = ?`).get(cur.id) })
 })
 
@@ -305,17 +279,15 @@ const csvCell = (v) => {
 app.get('/api/admin/export.csv', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT i.name AS invited_as, i.code, i.max_guests, r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' WHEN 0 THEN 'no' ELSE 'pending' END AS attending,
-        r.guests, COALESCE(r.side, i.side) AS side, r.dietary, r.dietary_note, CASE WHEN r.transport=1 THEN 'yes' ELSE '' END AS transport,
+      `SELECT i.name AS invited_as, i.code, r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' WHEN 0 THEN 'no' ELSE 'pending' END AS attending,
         r.message, r.updated_at AS responded_at
        FROM invites i LEFT JOIN responses r ON r.invite_id = i.id
        UNION ALL
-       SELECT '' , '', '', r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' ELSE 'no' END, r.guests, r.side, r.dietary, r.dietary_note,
-        CASE WHEN r.transport=1 THEN 'yes' ELSE '' END, r.message, r.updated_at
+       SELECT '', '', r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' ELSE 'no' END, r.message, r.updated_at
        FROM responses r WHERE r.invite_id IS NULL`,
     )
     .all()
-  const cols = ['invited_as', 'code', 'max_guests', 'name', 'phone', 'attending', 'guests', 'side', 'dietary', 'dietary_note', 'transport', 'message', 'responded_at']
+  const cols = ['invited_as', 'code', 'name', 'phone', 'attending', 'message', 'responded_at']
   const csv = '﻿' + [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n')
   res.type('text/csv').attachment('wedding-rsvps.csv').send(csv)
 })
@@ -330,7 +302,6 @@ app.put('/api/admin/settings', (req, res) => {
   }
   if (b.rsvp_open !== undefined) setSetting('rsvp_open', b.rsvp_open ? '1' : '0')
   if (b.allow_open_rsvp !== undefined) setSetting('allow_open_rsvp', b.allow_open_rsvp ? '1' : '0')
-  if (b.open_rsvp_max_guests !== undefined) setSetting('open_rsvp_max_guests', int(b.open_rsvp_max_guests, 1, 20, 2))
   res.json({ settings: getSettings(), config: publicConfig() })
 })
 
