@@ -19,31 +19,6 @@ function pickMime() {
   return ''
 }
 
-function Chips({ value, options, onChange, name }) {
-  return (
-    <div className="flex flex-wrap gap-2" role="radiogroup">
-      {options.map(([v, label]) => {
-        const on = value === v
-        return (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            name={name}
-            onClick={() => onChange(v)}
-            className={`rounded-full border px-3.5 py-1.5 font-body text-sm transition-all ${
-              on ? 'border-gold bg-gold text-ivory shadow-sm' : 'border-gold/30 bg-white text-ink/75 hover:border-gold/60'
-            }`}
-          >
-            {label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 export default function Rsvp() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language === 'am' ? 'am' : 'en'
@@ -168,7 +143,8 @@ export default function Rsvp() {
       const res = await submitRsvp({
         ...form,
         code: code || undefined,
-        guests: form.attending === 'yes' ? Number(form.guests) || 1 : 0,
+        // No guest-count question: a personal invitation counts its reserved seats, the open link counts 1
+        guests: form.attending === 'yes' ? (invite ? invite.maxGuests : 1) : 0,
         lang,
         audioBase64,
         audioMimeType,
@@ -344,47 +320,6 @@ export default function Rsvp() {
                       })}
                     </div>
                   </fieldset>
-
-                  <AnimatePresence initial={false}>
-                    {form.attending === 'yes' && (
-                      <motion.div key="yes-fields" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-5 overflow-hidden">
-                        <div>
-                          <p id="guests-label" className="flex items-baseline justify-between font-body text-sm text-ink/80 mb-1">
-                            {t('rsvp.guestsLabel')}
-                            <span className="text-xs text-ink/50">{t('rsvp.maxGuests', { count: maxGuests })}</span>
-                          </p>
-                          <div role="group" aria-labelledby="guests-label" className="inline-flex items-center rounded-full border border-gold/40 bg-white p-1">
-                            <button type="button" aria-label="−" disabled={form.guests <= 1} onClick={() => set('guests')(Math.max(1, Number(form.guests) - 1))} className="h-9 w-9 rounded-full text-lg text-gold hover:bg-emerald-50 disabled:opacity-30">
-                              −
-                            </button>
-                            <motion.span key={form.guests} initial={{ scale: 1.4, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} className="w-10 text-center font-display text-xl text-emerald-900" aria-live="polite">
-                              {form.guests}
-                            </motion.span>
-                            <button type="button" aria-label="+" disabled={form.guests >= maxGuests} onClick={() => set('guests')(Math.min(maxGuests, Number(form.guests) + 1))} className="h-9 w-9 rounded-full text-lg text-gold hover:bg-emerald-50 disabled:opacity-30">
-                              +
-                            </button>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="font-body text-sm text-ink/80 mb-2">{t('rsvp.dietLabel')}</p>
-                          <Chips name="dietary" value={form.dietary} onChange={set('dietary')} options={['none', 'fasting', 'vegetarian', 'other'].map((k) => [k, t(`rsvp.diets.${k}`)])} />
-                          {form.dietary === 'other' && <input name="dietaryNote" value={form.dietaryNote} onChange={onChange} placeholder={t('rsvp.dietOther')} className={`${inputCls} mt-2`} maxLength={200} />}
-                        </div>
-                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gold/25 p-3 hover:border-gold/50">
-                          <input type="checkbox" checked={form.transport} onChange={(e) => set('transport')(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#1F4D3F]" />
-                          <span>
-                            <span className="block font-body text-sm text-ink">{t('rsvp.transportLabel')}</span>
-                            <span className="block font-body text-xs text-ink/55">{t('rsvp.transportHint')}</span>
-                          </span>
-                        </label>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <div>
-                    <p className="font-body text-sm text-ink/80 mb-2">{t('rsvp.sideLabel')}</p>
-                    <Chips name="side" value={form.side} onChange={set('side')} options={['groom', 'bride', 'both'].map((k) => [k, t(`rsvp.sides.${k}`)])} />
-                  </div>
 
                   <div>
                     <label htmlFor="message" className="block font-body text-sm text-ink/80 mb-1">

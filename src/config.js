@@ -72,7 +72,7 @@ export const config = {
   // youtube: the video id (the part after watch?v=). The video must allow embedding.
   // Or use file: '/assets/song.mp3'. Set music: null for no music.
   music: {
-    youtube: 'w41-n7LUr_k', // እንኳን ደስ አላችሁ, Shofar Praise
+    youtube: 'zu7T3JSSvO8', // Mehret Etefa, Rahel Alemayehu (Kingdom Sound)
     file: '',
   },
 }
