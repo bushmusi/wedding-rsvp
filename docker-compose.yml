@@ -17,7 +17,7 @@ services:
     volumes:
       - ./data:/data # the database lives here on the host: back this folder up
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001" # only reachable from this server (nginx/Caddy in front)
 
   # Optional: public HTTPS with an automatic certificate (Let's Encrypt).
   # Point the domain's DNS at this server first, and open ports 80 and 443.
