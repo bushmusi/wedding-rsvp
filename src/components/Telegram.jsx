@@ -13,9 +13,10 @@ const TelegramIcon = (props) => (
 /** Guests send their photos to the couple through the Telegram bot only. */
 export default function Telegram() {
   const { t } = useTranslation()
-  const { settings } = useGuest()
+  const { settings, event, kindLoading } = useGuest()
   const bot = settings?.telegramBot || config.telegramHandle
-  if (!bot) return null
+  // Not shown to lunch guests (and not until we know which kind of guest this is)
+  if (!bot || !event.photos || kindLoading) return null
   const link = `https://t.me/${bot}`
   const steps = [t('telegram.step1', { bot }), t('telegram.step2'), t('telegram.step3')]
 

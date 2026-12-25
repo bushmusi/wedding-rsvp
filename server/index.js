@@ -6,6 +6,7 @@ import { RESERVED, SLUG_RE } from './slug.js'
 import { login, requireAdmin } from './auth.js'
 import { photoRoutes, photoAdminRoutes, scheduleQueue, LIMITS } from './photos.js'
 import { startBot, telegram } from './telegram.js'
+import { KINDS, kindOf } from '../src/config.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -60,7 +61,7 @@ app.get('/api/invite/:code', rateLimit(60, 60_000), (req, res) => {
   if (!inv) return res.status(404).json({ error: 'Invitation not found' })
   db.prepare("UPDATE invites SET open_count = open_count + 1, opened_at = COALESCE(opened_at, datetime('now')) WHERE id = ?").run(inv.id)
   const resp = db.prepare('SELECT * FROM responses WHERE invite_id = ?').get(inv.id)
-  res.json({ name: inv.name, phone: inv.phone, response: responseOut(resp) })
+  res.json({ name: inv.name, phone: inv.phone, kind: kindOf(inv.kind), response: responseOut(resp) })
 })
 
 app.post('/api/rsvp', rateLimit(20, 3600_000), (req, res) => {
@@ -154,11 +155,26 @@ app.get('/api/admin/summary', (req, res) => {
     .prepare("SELECT date(created_at) day, COUNT(*) n, COALESCE(SUM(CASE WHEN attending=1 THEN 1 ELSE 0 END),0) yes FROM responses GROUP BY day ORDER BY day")
     .all()
   const recent = db
-    .prepare('SELECT r.id, r.name, r.attending, r.message, r.updated_at, r.invite_id FROM responses r ORDER BY r.updated_at DESC LIMIT 8')
+    .prepare('SELECT r.id, r.name, r.attending, r.message, r.updated_at, r.invite_id, i.kind FROM responses r LEFT JOIN invites i ON i.id = r.invite_id ORDER BY r.updated_at DESC LIMIT 8')
     .all()
+  // Per kind of guest (replies without a personal link count as the full program)
+  const byKind = Object.fromEntries(
+    KINDS.map((k) => {
+      const x = db
+        .prepare(
+          `SELECT (SELECT COUNT(*) FROM invites WHERE kind = ?) invites,
+             (SELECT COUNT(*) FROM responses r JOIN invites i ON i.id = r.invite_id WHERE i.kind = ?) responded,
+             (SELECT COUNT(*) FROM responses r LEFT JOIN invites i ON i.id = r.invite_id WHERE COALESCE(i.kind, 'full') = ? AND r.attending = 1) yes,
+             (SELECT COUNT(*) FROM responses r LEFT JOIN invites i ON i.id = r.invite_id WHERE COALESCE(i.kind, 'full') = ? AND r.attending = 0) no`,
+        )
+        .get(k, k, k, k)
+      return [k, { ...x, pending: x.invites - x.responded }]
+    }),
+  )
   res.json({
     invites: { total: inv.total, opened: inv.opened || 0, shared: inv.shared || 0, responded: invResponded, pending: inv.total - invResponded },
     responses: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v || 0])),
+    byKind,
     timeline,
     recent,
     config: publicConfig(),
@@ -179,6 +195,7 @@ function inviteFields(b) {
     phone: str(b.phone, 30),
     lang: b.lang === 'en' ? 'en' : 'am',
     notes: str(b.notes, 500),
+    kind: kindOf(b.kind),
   }
 }
 
@@ -186,21 +203,21 @@ app.post('/api/admin/invites', (req, res) => {
   const f = inviteFields(req.body || {})
   if (!f.name) return res.status(400).json({ error: 'Name is required' })
   const { lastInsertRowid } = db
-    .prepare('INSERT INTO invites (code, name, phone, lang, notes) VALUES (?,?,?,?,?)')
-    .run(newCode(f.name), f.name, f.phone, f.lang, f.notes)
+    .prepare('INSERT INTO invites (code, name, phone, lang, notes, kind) VALUES (?,?,?,?,?,?)')
+    .run(newCode(f.name), f.name, f.phone, f.lang, f.notes, f.kind)
   res.json({ invite: db.prepare(`${INVITE_LIST_SQL} WHERE i.id = ?`).get(lastInsertRowid) })
 })
 
 app.post('/api/admin/invites/bulk', (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 1000) : []
-  const stmt = db.prepare('INSERT INTO invites (code, name, phone, lang, notes) VALUES (?,?,?,?,?)')
+  const stmt = db.prepare('INSERT INTO invites (code, name, phone, lang, notes, kind) VALUES (?,?,?,?,?,?)')
   let added = 0
   db.exec('BEGIN')
   try {
     for (const row of rows) {
       const f = inviteFields(row)
       if (!f.name) continue
-      stmt.run(newCode(f.name), f.name, f.phone, f.lang, f.notes)
+      stmt.run(newCode(f.name), f.name, f.phone, f.lang, f.notes, f.kind)
       added++
     }
     db.exec('COMMIT')
@@ -222,7 +239,7 @@ app.put('/api/admin/invites/:id', (req, res) => {
     if (codeTaken(code, Number(req.params.id))) return res.status(409).json({ error: `/${code} is already used by another guest` })
     db.prepare('UPDATE invites SET code=? WHERE id=?').run(code, req.params.id)
   }
-  db.prepare('UPDATE invites SET name=?, phone=?, lang=?, notes=? WHERE id=?').run(f.name, f.phone, f.lang, f.notes, req.params.id)
+  db.prepare('UPDATE invites SET name=?, phone=?, lang=?, notes=?, kind=? WHERE id=?').run(f.name, f.phone, f.lang, f.notes, f.kind, req.params.id)
   res.json({ invite: db.prepare(`${INVITE_LIST_SQL} WHERE i.id = ?`).get(req.params.id) })
 })
 
@@ -241,7 +258,7 @@ app.post('/api/admin/invites/:id/reminded', (req, res) => {
 })
 
 const RESPONSE_LIST_SQL = `
-  SELECT r.*, i.code AS invite_code, i.name AS invite_name
+  SELECT r.*, i.code AS invite_code, i.name AS invite_name, i.kind AS invite_kind
   FROM responses r LEFT JOIN invites i ON i.id = r.invite_id`
 
 app.get('/api/admin/responses', (req, res) => {
@@ -279,15 +296,15 @@ const csvCell = (v) => {
 app.get('/api/admin/export.csv', (req, res) => {
   const rows = db
     .prepare(
-      `SELECT i.name AS invited_as, i.code, r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' WHEN 0 THEN 'no' ELSE 'pending' END AS attending,
+      `SELECT i.name AS invited_as, i.code, i.kind, r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' WHEN 0 THEN 'no' ELSE 'pending' END AS attending,
         r.message, r.updated_at AS responded_at
        FROM invites i LEFT JOIN responses r ON r.invite_id = i.id
        UNION ALL
-       SELECT '', '', r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' ELSE 'no' END, r.message, r.updated_at
+       SELECT '', '', 'full', r.name, r.phone, CASE r.attending WHEN 1 THEN 'yes' ELSE 'no' END, r.message, r.updated_at
        FROM responses r WHERE r.invite_id IS NULL`,
     )
     .all()
-  const cols = ['invited_as', 'code', 'name', 'phone', 'attending', 'message', 'responded_at']
+  const cols = ['invited_as', 'code', 'kind', 'name', 'phone', 'attending', 'message', 'responded_at']
   const csv = '﻿' + [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n')
   res.type('text/csv').attachment('wedding-rsvps.csv').send(csv)
 })

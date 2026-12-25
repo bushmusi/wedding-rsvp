@@ -9,32 +9,75 @@ export const config = {
   partner2: { en: 'Nardi', am: 'ናርዲ' },
   initials: { en: 'B & N', am: 'ቢ & ና' },
 
-  // Wedding date & start time, local time. Drives the countdown and both calendars.
-  // Sunday 17 January 2027 = Tir 9, 2019 E.C.; the day starts at the bride's home at 2 PM.
-  weddingDate: '2027-01-17T14:00:00',
-
-  // Schedule. The couple gave Ethiopian clock times (8–9, 9–11, 12–4), i.e. 2–3 PM, 3–5 PM, 6–10 PM.
-  schedule: {
-    en: [
-      { time: '2–3 PM', label: "At the Bride's Home" },
-      { time: '3–5 PM', label: 'Church Ceremony' },
-      { time: '6–10 PM', label: 'Dinner Reception' },
-    ],
-    am: [
-      { time: '8–9\nከሰዓት', label: 'ሙሽሪት ቤት' },
-      { time: '9–11\nከሰዓት', label: 'የቤተ ክርስቲያን ሥነ ሥርዓት' },
-      { time: '12–4\nምሽት', label: 'የእራት ፕሮግራም' },
-    ],
+  // ── The program, the places, and the three kinds of guest ──────────────
+  // Times are what guests see. The couple gave Ethiopian clock times
+  // (8–9, 9–11, 12–4 = 2–3 PM, 3–5 PM, 6–10 PM).
+  program: {
+    home: { en: { time: '2–3 PM', label: "At the Bride's Home" }, am: { time: '8–9\nከሰዓት', label: 'ሙሽሪት ቤት' } },
+    church: { en: { time: '3–5 PM', label: 'Church Ceremony' }, am: { time: '9–11\nከሰዓት', label: 'የቤተ ክርስቲያን ሥነ ሥርዓት' } },
+    dinner: { en: { time: '6–10 PM', label: 'Dinner Reception' }, am: { time: '12–4\nምሽት', label: 'የእራት ፕሮግራም' } },
+    // TODO: confirm the lunch time (12–2 PM = 6–8 ሰዓት)
+    lunch: { en: { time: '12–2 PM', label: 'Lunch' }, am: { time: '6–8\nቀን', label: 'የምሳ ግብዣ' } },
   },
 
-  // Venue
-  venue: {
-    name: { en: '22, next to Yohannes Kitfo', am: '22፣ ዮሐንስ ክትፎ ጎን' },
-    address: { en: 'Addis Ababa, Ethiopia', am: 'አዲስ አበባ፣ ኢትዮጵያ' },
-    lat: 9.010805,
-    lng: 38.78432,
-    // Share link from the Google Maps app; leave empty to build one from lat/lng
-    mapsLink: 'https://maps.app.goo.gl/EJa3rg41JxhF2Luh8?g_st=atm',
+  // Places shown in the Location section. The bride's home is listed by name only.
+  // mapsLink: share link from the Google Maps app; lat/lng place the map. A venue
+  // without lat/lng shows its name without a map.
+  venues: {
+    // TODO: the church's name and Google Maps link
+    church: {
+      label: { en: 'Church Ceremony', am: 'የቤተ ክርስቲያን ሥነ ሥርዓት' },
+      name: { en: 'Church', am: 'ቤተ ክርስቲያን' },
+      address: { en: 'Addis Ababa, Ethiopia', am: 'አዲስ አበባ፣ ኢትዮጵያ' },
+      lat: null,
+      lng: null,
+      mapsLink: '',
+    },
+    reception: {
+      label: { en: 'Dinner Reception', am: 'የእራት ፕሮግራም' },
+      name: { en: '22, next to Yohannes Kitfo', am: '22፣ ዮሐንስ ክትፎ ጎን' },
+      address: { en: 'Addis Ababa, Ethiopia', am: 'አዲስ አበባ፣ ኢትዮጵያ' },
+      lat: 9.010805,
+      lng: 38.78432,
+      mapsLink: 'https://maps.app.goo.gl/EJa3rg41JxhF2Luh8?g_st=atm',
+    },
+    lunch: {
+      label: { en: 'Lunch', am: 'የምሳ ግብዣ' },
+      name: { en: 'Yohannes Kitfo', am: 'ዮሐንስ ክትፎ' },
+      address: { en: '22, Addis Ababa, Ethiopia', am: '22፣ አዲስ አበባ፣ ኢትዮጵያ' },
+      lat: 9.010805,
+      lng: 38.78432,
+      mapsLink: 'https://maps.app.goo.gl/EJa3rg41JxhF2Luh8?g_st=atm',
+    },
+  },
+
+  // Each guest's personal link has one of these kinds (set in admin; guests can't see it).
+  // The general link (no name) shows "full".
+  guestKinds: {
+    full: {
+      label: { en: 'Full program', am: 'ሙሉ ፕሮግራም' },
+      date: '2027-01-17T14:00:00', // Sunday, Tir 9, 2019 E.C. · starts at the bride's home
+      durationHours: 8, // for "Add to calendar"
+      program: ['home', 'church', 'dinner'],
+      venues: ['church', 'reception'],
+      photos: true, // show the "Share your photos" section
+    },
+    ceremony: {
+      label: { en: "Bride's home + church", am: 'ሙሽሪት ቤት + ቤተ ክርስቲያን' },
+      date: '2027-01-17T14:00:00',
+      durationHours: 3,
+      program: ['home', 'church'],
+      venues: ['church'],
+      photos: true,
+    },
+    lunch: {
+      label: { en: 'Lunch · Jan 21', am: 'ምሳ · ጥር 13' },
+      date: '2027-01-21T12:00:00', // Thursday, Tir 13, 2019 E.C.
+      durationHours: 2,
+      program: ['lunch'],
+      venues: ['lunch'],
+      photos: false,
+    },
   },
 
   // Telegram bot/channel for guests' photos. TODO: placeholder handle, replace with the real bot.
@@ -65,9 +108,6 @@ export const config = {
     '/assets/photos/couple/1k8a3234.jpg',
   ],
 
-  // Event length in hours, used for "Add to calendar"
-  durationHours: 8,
-
   // Background music. Starts when the envelope is opened; guests can pause it.
   // youtube: the video id (the part after watch?v=). The video must allow embedding.
   // Or use file: '/assets/song.mp3'. Set music: null for no music.
@@ -78,8 +118,6 @@ export const config = {
 }
 
 // ── Derived helpers (no need to edit) ─────────────────────────
-export const weddingDate = new Date(config.weddingDate)
-
 const ETH_EPOCH = 1724221 // JDN of 1 Meskerem 1 (Amete Mihret)
 function gregorianToJdn(y, m, d) {
   const a = Math.floor((14 - m) / 12)
@@ -100,45 +138,80 @@ export const ETH_MONTHS = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታ�
 export const AM_WEEKDAYS = ['እሁድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ']
 export const AM_WEEKDAYS_SHORT = ['እሁድ', 'ሰኞ', 'ማክሰ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ']
 
-export const ethDate = toEthiopian(weddingDate)
+export const KINDS = Object.keys(config.guestKinds)
+export const DEFAULT_KIND = 'full'
+export const kindOf = (k) => (KINDS.includes(k) ? k : DEFAULT_KIND)
+
 const pad = (n) => String(n).padStart(2, '0')
-
-export const dates = {
-  enShort: `${pad(weddingDate.getDate())}/${pad(weddingDate.getMonth() + 1)}/${String(weddingDate.getFullYear()).slice(2)}`,
-  enDots: `${pad(weddingDate.getDate())} . ${pad(weddingDate.getMonth() + 1)} . ${weddingDate.getFullYear()}`,
-  enLong: `${weddingDate.toLocaleDateString('en-US', { weekday: 'long' })}, ${weddingDate.toLocaleDateString('en-US', { month: 'long' })} ${pad(weddingDate.getDate())}/${weddingDate.getFullYear()}`,
-  amShort: `${pad(ethDate.day)}/${pad(ethDate.month)}/${String(ethDate.year).slice(2)}`,
-  amLong: `${AM_WEEKDAYS[weddingDate.getDay()]} ፣ ${ETH_MONTHS[ethDate.month - 1]} ${ethDate.day}/${ethDate.year}`,
-}
-
-export const mapsLink =
-  config.venue.mapsLink || `https://www.google.com/maps/search/?api=1&query=${config.venue.lat},${config.venue.lng}`
-export const mapsEmbed = `https://www.google.com/maps?q=${config.venue.lat},${config.venue.lng}&ll=${config.venue.lat},${config.venue.lng}&z=17&output=embed`
-
-// "Add to calendar" links
-const end = new Date(weddingDate.getTime() + config.durationHours * 3600000)
 const utc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
-const calTitle = `${config.partner1.en} & ${config.partner2.en} Wedding`
-const calPlace = `${config.venue.name.en}, ${config.venue.address.en}`
-export const googleCalendarLink =
-  `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calTitle)}` +
-  `&dates=${utc(weddingDate)}/${utc(end)}&location=${encodeURIComponent(calPlace)}&details=${encodeURIComponent(mapsLink)}`
 // Calendar files need \ , ; escaped in text values
 const icsText = (v) => String(v).replace(/[\\,;]/g, (c) => `\\${c}`)
-export function downloadIcs() {
-  const ics = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wedding//EN', 'BEGIN:VEVENT',
-    `UID:${utc(weddingDate)}-wedding@invite`, `DTSTAMP:${utc(new Date())}`,
-    `DTSTART:${utc(weddingDate)}`, `DTEND:${utc(end)}`,
-    `SUMMARY:${icsText(calTitle)}`, `LOCATION:${icsText(calPlace)}`, `DESCRIPTION:${icsText(mapsLink)}`,
-    'END:VEVENT', 'END:VCALENDAR',
-  ].join('\r\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-  a.download = 'wedding.ics'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+
+function venueOut(key) {
+  const v = config.venues[key]
+  const hasPin = v.lat != null && v.lng != null
+  return {
+    key,
+    ...v,
+    mapsLink: v.mapsLink || (hasPin ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}` : ''),
+    mapsEmbed: hasPin ? `https://www.google.com/maps?q=${v.lat},${v.lng}&ll=${v.lat},${v.lng}&z=17&output=embed` : '',
+  }
 }
+
+const eventCache = new Map()
+/** Everything that depends on the kind of guest: date, schedule, places, calendar. */
+export function eventFor(kindKey) {
+  const kind = kindOf(kindKey)
+  if (eventCache.has(kind)) return eventCache.get(kind)
+  const k = config.guestKinds[kind]
+  const date = new Date(k.date)
+  const eth = toEthiopian(date)
+  const venues = k.venues.map(venueOut)
+  const end = new Date(date.getTime() + k.durationHours * 3600000)
+  const title = `${config.partner1.en} & ${config.partner2.en} Wedding${kind === 'lunch' ? ' Lunch' : ''}`
+  const place = venues.map((v) => `${v.name.en}, ${v.address.en}`).join(' / ')
+  const details = venues.map((v) => v.mapsLink).filter(Boolean).join('\n')
+  const ev = {
+    kind,
+    ...k,
+    date,
+    eth,
+    dates: {
+      enShort: `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${String(date.getFullYear()).slice(2)}`,
+      enDots: `${pad(date.getDate())} . ${pad(date.getMonth() + 1)} . ${date.getFullYear()}`,
+      enLong: `${date.toLocaleDateString('en-US', { weekday: 'long' })}, ${date.toLocaleDateString('en-US', { month: 'long' })} ${pad(date.getDate())}/${date.getFullYear()}`,
+      amShort: `${pad(eth.day)}/${pad(eth.month)}/${String(eth.year).slice(2)}`,
+      amLong: `${AM_WEEKDAYS[date.getDay()]} ፣ ${ETH_MONTHS[eth.month - 1]} ${eth.day}/${eth.year}`,
+    },
+    schedule: { en: k.program.map((p) => config.program[p].en), am: k.program.map((p) => config.program[p].am) },
+    venues,
+    googleCalendarLink:
+      `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}` +
+      `&dates=${utc(date)}/${utc(end)}&location=${encodeURIComponent(place)}&details=${encodeURIComponent(details)}`,
+    downloadIcs() {
+      const ics = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wedding//EN', 'BEGIN:VEVENT',
+        `UID:${utc(date)}-${kind}-wedding@invite`, `DTSTAMP:${utc(new Date())}`,
+        `DTSTART:${utc(date)}`, `DTEND:${utc(end)}`,
+        `SUMMARY:${icsText(title)}`, `LOCATION:${icsText(place)}`, `DESCRIPTION:${icsText(details)}`,
+        'END:VEVENT', 'END:VCALENDAR',
+      ].join('\r\n')
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
+      a.download = kind === 'lunch' ? 'wedding-lunch.ics' : 'wedding.ics'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    },
+  }
+  eventCache.set(kind, ev)
+  return ev
+}
+
+// The main wedding day (used by admin and anywhere without a guest)
+const main = eventFor(DEFAULT_KIND)
+export const weddingDate = main.date
+export const ethDate = main.eth
+export const dates = main.dates
 
 /** Format a YYYY-MM-DD date for guests: Gregorian in English, Ethiopian in Amharic. */
 export function formatDay(ymd, lang) {

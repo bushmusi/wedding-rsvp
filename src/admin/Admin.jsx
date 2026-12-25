@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { adminLogin, adminRequest, adminToken } from '../api'
-import { config, dates, weddingDate } from '../config'
+import { config, dates, weddingDate, KINDS } from '../config'
 import { inviteLink, shareTargets } from './share'
 import { downloadTemplate, MAX_ROWS, normalizePhone, parseDelimited, readGuestFile, validateGuests } from './guestImport'
 
@@ -11,6 +11,25 @@ const btnGhost = `${btn} border border-stone-300 bg-white text-stone-700 hover:b
 const input = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 outline-none focus:border-[#1F4D3F] focus:ring-1 focus:ring-[#1F4D3F]'
 
 // Status colours: validated categorical slots 1–3, always shown with a text label
+// The three kinds of invitation (private: guests never see this)
+const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k, config.guestKinds[k].label.en]))
+const KIND_STYLE = { full: 'bg-emerald-50 text-emerald-800', ceremony: 'bg-sky-50 text-sky-800', lunch: 'bg-amber-50 text-amber-900' }
+function KindTag({ kind }) {
+  const k = KIND_LABEL[kind] ? kind : 'full'
+  return <span className={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${KIND_STYLE[k]}`}>{KIND_LABEL[k]}</span>
+}
+function KindSelect({ value, onChange, className, ...rest }) {
+  return (
+    <select className={className} value={value} onChange={onChange} {...rest}>
+      {KINDS.map((k) => (
+        <option key={k} value={k}>
+          {KIND_LABEL[k]}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 const STATUS = {
   yes: { color: '#257de0', label: 'Attending' },
   no: { color: '#f47230', label: 'Declined' },
@@ -205,7 +224,7 @@ function DailyChart({ timeline }) {
 
 function Overview({ summary, goto }) {
   if (!summary) return <p className="text-stone-500">Loading…</p>
-  const { invites, responses: r, timeline, recent, config: c } = summary
+  const { invites, responses: r, byKind = {}, timeline, recent, config: c } = summary
   const daysLeft = Math.ceil((weddingDate - new Date()) / 86400000)
   const deadlineLeft = c.deadline ? Math.ceil((new Date(`${c.deadline}T23:59:59+03:00`) - new Date()) / 86400000) : null
   const pctReplied = invites.total ? Math.round((invites.responded / invites.total) * 100) : 0
@@ -250,6 +269,40 @@ function Overview({ summary, goto }) {
           </button>
         </Card>
       </div>
+
+      <Card title="By invitation">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-stone-500">
+              <tr>
+                <th className="py-2 pr-3 font-medium">Invited to</th>
+                <th className="px-3 py-2 text-right font-medium">Invitations</th>
+                <th className="px-3 py-2 text-right font-medium">Awaiting reply</th>
+                <th className="px-3 py-2 text-right font-medium">Coming</th>
+                <th className="py-2 pl-3 text-right font-medium">Can't come</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {KINDS.map((k) => {
+                const x = byKind[k] || {}
+                return (
+                  <tr key={k}>
+                    <td className="py-2 pr-3">
+                      <KindTag kind={k} />
+                      <span className="ml-2 text-xs text-stone-500">{new Date(config.guestKinds[k].date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{x.invites ?? 0}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{x.pending ?? 0}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-stone-900">{x.yes ?? 0}</td>
+                    <td className="py-2 pl-3 text-right tabular-nums">{x.no ?? 0}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-stone-500">Replies from the general link (no personal link) count under Full program.</p>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -308,7 +361,7 @@ function Overview({ summary, goto }) {
 }
 
 // ── guests (invites) ─────────────────────────────────────────
-const EMPTY_INVITE = { name: '', phone: '', lang: 'am', notes: '' }
+const EMPTY_INVITE = { name: '', phone: '', lang: 'am', notes: '', kind: 'full' }
 
 function InviteForm({ initial, onSave, onCancel }) {
   const [f, setF] = useState({ ...EMPTY_INVITE, ...initial })
@@ -336,6 +389,10 @@ function InviteForm({ initial, onSave, onCancel }) {
         <div>
           <label className="mb-1 block text-sm text-stone-700">Phone</label>
           <input className={input} value={f.phone} onChange={set('phone')} placeholder="09…" inputMode="tel" />
+        </div>
+        <div className="col-span-2">
+          <label className="mb-1 block text-sm text-stone-700">Invited to</label>
+          <KindSelect className={input} value={f.kind || 'full'} onChange={set('kind')} />
         </div>
         <div>
           <label className="mb-1 block text-sm text-stone-700">Message language</label>
@@ -380,7 +437,8 @@ function InviteForm({ initial, onSave, onCancel }) {
   )
 }
 
-function ImportGuests({ invites, onDone, onCancel }) {
+function ImportGuests({ invites, onDone, onCancel, defaultKind = 'full' }) {
+  const [kind, setKind] = useState(defaultKind)
   const [step, setStep] = useState('choose') // choose | preview
   const [mode, setMode] = useState('file') // file | paste
   const [text, setText] = useState('')
@@ -394,7 +452,7 @@ function ImportGuests({ invites, onDone, onCancel }) {
   const fileRef = useRef(null)
 
   const check = (rows, name) => {
-    const r = validateGuests(rows, invites)
+    const r = validateGuests(rows, invites, kind)
     if (!r.rows.length) return setErr('No guests found. Is the list on the first sheet, with one guest per row?')
     setResult(r)
     setFileName(name)
@@ -430,6 +488,10 @@ function ImportGuests({ invites, onDone, onCancel }) {
   if (step === 'choose') {
     return (
       <div className="space-y-4">
+        <label className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm">
+          <span className="font-medium text-stone-800">These guests are invited to</span>
+          <KindSelect className={`${input} w-auto py-1.5`} value={kind} onChange={(e) => setKind(e.target.value)} />
+        </label>
         <div className="flex gap-1 rounded-lg bg-stone-100 p-1 text-sm" role="tablist">
           {[
             ['file', 'Upload Excel / CSV'],
@@ -460,7 +522,7 @@ function ImportGuests({ invites, onDone, onCancel }) {
             </button>
             <div className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
               <p>
-                Columns: <b>Name</b> (required), <b>Phone</b>, <b>Language</b> (Amharic / English), <b>Notes</b>. Amharic headers like ስም and ስልክ work too.
+                Columns: <b>Name</b> (required), <b>Phone</b>, <b>Language</b> (Amharic / English), <b>Notes</b>, and optionally <b>Invited to</b> (Full / Church / Lunch) to override the choice above for a row. Amharic headers like ስም and ስልክ work too.
               </p>
               <button type="button" onClick={() => downloadTemplate().catch((e) => setErr(e.message))} className="mt-2 font-medium text-[#1F4D3F] hover:underline">
                 ⬇ Download the Excel template
@@ -519,12 +581,13 @@ function ImportGuests({ invites, onDone, onCancel }) {
       </div>
 
       <div className="max-h-[48vh] overflow-auto rounded-xl border border-stone-200">
-        <table className="w-full min-w-[620px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="sticky top-0 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th className="px-3 py-2 font-medium">Row</th>
               <th className="px-3 py-2 font-medium">Name</th>
               <th className="px-3 py-2 font-medium">Phone</th>
+              <th className="px-3 py-2 font-medium">Invited to</th>
               <th className="px-3 py-2 font-medium">Lang</th>
               <th className="px-3 py-2 font-medium">Check</th>
             </tr>
@@ -538,6 +601,9 @@ function ImportGuests({ invites, onDone, onCancel }) {
                   <td className="px-3 py-2 tabular-nums text-stone-500">{r.line}</td>
                   <td className="px-3 py-2 font-medium">{r.data.name || <span className="italic text-red-600">missing</span>}</td>
                   <td className="px-3 py-2 tabular-nums">{r.data.phone || '—'}</td>
+                  <td className="px-3 py-2">
+                    <KindTag kind={r.data.kind} />
+                  </td>
                   <td className="px-3 py-2">{r.data.lang === 'en' ? 'EN' : 'AM'}</td>
                   <td className="px-3 py-2 text-xs">
                     {r.errors.map((m) => (
@@ -616,8 +682,9 @@ function ShareDialog({ invite, kind, deadline, onSent, onClose, toast }) {
 }
 
 /** Always-visible "new guest" row at the top of the guest table. */
-function AddGuestRow({ invites, onAdded, toast }) {
-  const [f, setF] = useState(EMPTY_INVITE)
+function AddGuestRow({ invites, onAdded, toast, kind }) {
+  const [f, setF] = useState({ ...EMPTY_INVITE, kind })
+  useEffect(() => setF((x) => ({ ...x, kind })), [kind])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const nameRef = useRef(null)
@@ -643,7 +710,7 @@ function AddGuestRow({ invites, onAdded, toast }) {
       const { invite } = await adminRequest('/invites', { method: 'POST', body: JSON.stringify(row) })
       toast(`${invite.name} added`)
       // Fresh row; keep the language since guests are usually entered in batches
-      setF((x) => ({ ...EMPTY_INVITE, lang: x.lang }))
+      setF((x) => ({ ...EMPTY_INVITE, lang: x.lang, kind: x.kind }))
       onAdded(invite)
       nameRef.current?.focus()
     } catch (e) {
@@ -670,6 +737,9 @@ function AddGuestRow({ invites, onAdded, toast }) {
         <input form="add-guest" className={field} value={f.phone} onChange={set('phone')} placeholder="09…" inputMode="tel" aria-label="Phone" />
       </td>
       <td className={cell}>
+        <KindSelect form="add-guest" className={field} value={f.kind} onChange={set('kind')} aria-label="Invited to" />
+      </td>
+      <td className={cell}>
         <select form="add-guest" className={field} value={f.lang} onChange={set('lang')} aria-label="Message language">
           <option value="am">Amharic</option>
           <option value="en">English</option>
@@ -687,7 +757,14 @@ function AddGuestRow({ invites, onAdded, toast }) {
   )
 }
 
-function Guests({ invites, reload, deadline, toast, initialFilter }) {
+function Guests({ invites: allInvites, reload, deadline, toast, initialFilter }) {
+  const [kindTab, setKindTab] = useState('all')
+  const invites = useMemo(() => (kindTab === 'all' ? allInvites : allInvites.filter((i) => (i.kind || 'full') === kindTab)), [allInvites, kindTab])
+  const kindCounts = useMemo(() => {
+    const c = { all: allInvites.length }
+    KINDS.forEach((k) => (c[k] = allInvites.filter((i) => (i.kind || 'full') === k).length))
+    return c
+  }, [allInvites])
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState(initialFilter || 'all')
   const [modal, setModal] = useState(null) // {type:'edit'|'bulk'|'share', ...}
@@ -695,6 +772,7 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
   const onAdded = (inv) => {
     // Make sure the new guest is visible under the current filter/search
     if (!['all', 'pending', 'unsent'].includes(filter)) setFilter('all')
+    if (kindTab !== 'all' && inv.kind !== kindTab) setKindTab(inv.kind)
     setQ('')
     setJustAdded(inv.id)
     setTimeout(() => setJustAdded((id) => (id === inv.id ? null : id)), 4000)
@@ -764,6 +842,19 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
           </button>
         </div>
       </div>
+      <div className="flex flex-wrap gap-1 border-b border-stone-200" role="tablist" aria-label="Kind of invitation">
+        {[['all', 'All invitations'], ...KINDS.map((k) => [k, KIND_LABEL[k]])].map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={kindTab === k}
+            onClick={() => setKindTab(k)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${kindTab === k ? 'border-[#1F4D3F] text-[#1F4D3F]' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
+          >
+            {label} <span className="tabular-nums opacity-60">{kindCounts[k]}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter guests">
         {FILTERS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`rounded-full px-3 py-1 text-sm ${filter === k ? 'bg-[#1F4D3F] text-white' : 'bg-white text-stone-700 border border-stone-200 hover:bg-stone-50'}`}>
@@ -773,22 +864,23 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-        <table className="w-full min-w-[920px] text-left text-sm">
+        <table className="w-full min-w-[1080px] text-left text-sm">
           <thead className="bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="w-36 px-2 py-3 font-medium">Phone</th>
+              <th className="w-48 px-2 py-3 font-medium">Invited to</th>
               <th className="w-32 px-2 py-3 font-medium">Language</th>
               <th className="w-44 px-2 py-3 font-medium">Status</th>
               <th className="w-[340px] px-4 py-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            <AddGuestRow invites={invites} onAdded={onAdded} toast={toast} />
+            <AddGuestRow invites={allInvites} onAdded={onAdded} toast={toast} kind={kindTab === 'all' ? 'full' : kindTab} />
             {list.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-stone-500">
-                  {invites.length ? 'No guests match this filter.' : 'No guests yet. Type a name in the row above and press Enter, or import a list.'}
+                <td colSpan={6} className="px-4 py-10 text-center text-stone-500">
+                  {invites.length ? 'No guests match this filter.' : kindTab === 'all' ? 'No guests yet. Type a name in the row above and press Enter, or import a list.' : `No guests invited to “${KIND_LABEL[kindTab]}” yet.`}
                 </td>
               </tr>
             )}
@@ -802,6 +894,9 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
                     {inv.notes && <p className="mt-0.5 text-xs italic text-stone-400">{inv.notes}</p>}
                   </td>
                   <td className="px-2 py-3 tabular-nums text-stone-700">{inv.phone || <span className="text-stone-300">—</span>}</td>
+                  <td className="px-2 py-3">
+                    <KindTag kind={inv.kind} />
+                  </td>
                   <td className="px-2 py-3 text-stone-700">{inv.lang === 'en' ? 'English' : 'Amharic'}</td>
                   <td className="px-2 py-3">
                     <Badge status={st} />
@@ -846,7 +941,8 @@ function Guests({ invites, reload, deadline, toast, initialFilter }) {
       {modal?.type === 'bulk' && (
         <Modal title="Import guest list" wide onClose={() => setModal(null)}>
           <ImportGuests
-            invites={invites}
+            invites={allInvites}
+            defaultKind={kindTab === 'all' ? 'full' : kindTab}
             onCancel={() => setModal(null)}
             onDone={(n) => {
               setModal(null)
@@ -920,6 +1016,9 @@ function Responses({ responses, reload, toast }) {
                     </a>
                     {r.invite_name ? ` · invite: ${r.invite_name}` : ' · no personal link'}
                   </p>
+                  <div className="mt-1">
+                    <KindTag kind={r.invite_kind || 'full'} />
+                  </div>
                 </div>
                 <Badge status={r.attending ? 'yes' : 'no'} />
               </div>

@@ -1,8 +1,8 @@
 // Read a guest list from Excel / CSV / pasted text, then validate every row before import.
 
 export const MAX_ROWS = 1000
-export const COLUMNS = ['name', 'phone', 'lang', 'notes']
-export const COLUMN_LABELS = { name: 'Name', phone: 'Phone', lang: 'Language', notes: 'Notes' }
+export const COLUMNS = ['name', 'phone', 'lang', 'notes', 'kind']
+export const COLUMN_LABELS = { name: 'Name', phone: 'Phone', lang: 'Language', notes: 'Notes', kind: 'Invited to' }
 
 // Header names we recognise (English + Amharic), compared lower-case without spaces/punctuation.
 // Any other column (e.g. Seats or Side in older lists) is ignored.
@@ -11,12 +11,19 @@ const HEADER_ALIASES = {
   phone: ['phone', 'phonenumber', 'mobile', 'mobilenumber', 'tel', 'telephone', 'cell', 'ስልክ', 'ስልክቁጥር'],
   lang: ['language', 'lang', 'messagelanguage', 'ቋንቋ'],
   notes: ['notes', 'note', 'comment', 'comments', 'remark', 'ማስታወሻ'],
+  kind: ['invitedto', 'invitation', 'kind', 'type', 'guesttype', 'program', 'programme', 'event', 'ግብዣ', 'ፕሮግራም'],
 }
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s_.'’()-]/g, '')
 
 const LANG_VALUES = {
   am: ['am', 'amh', 'amharic', 'አማርኛ'],
   en: ['en', 'eng', 'english', 'እንግሊዝኛ'],
+}
+// Optional "Invited to" column; an empty cell uses the kind chosen in the import dialog
+const KIND_VALUES = {
+  full: ['full', 'fullprogram', 'all', 'allevents', 'everything', '1', 'wedding', 'ሙሉ', 'ሙሉፕሮግራም'],
+  ceremony: ['ceremony', 'church', 'brideshome+church', 'brideshomechurch', 'homeandchurch', 'home+church', 'ceremonyonly', '2', 'ቤተክርስቲያን', 'ሙሽሪትቤት+ቤተክርስቲያን'],
+  lunch: ['lunch', 'lunchjan21', 'lunch·jan21', 'jan21', '3', 'ምሳ', 'ምሳ·ጥር13'],
 }
 const lookup = (table, v) => Object.keys(table).find((k) => table[k].includes(norm(v)))
 
@@ -110,9 +117,9 @@ function mapColumns(rows) {
 
 /**
  * Validate every row. Returns { rows, summary, hasHeader } where each row is
- * { line, data: {name, phone, lang, notes}, errors[], warnings[], duplicate }.
+ * { line, data: {name, phone, lang, notes, kind}, errors[], warnings[], duplicate }.
  */
-export function validateGuests(rawRows, existing = []) {
+export function validateGuests(rawRows, existing = [], defaultKind = 'full') {
   const { map, hasHeader } = mapColumns(rawRows)
   const body = rawRows.slice(hasHeader ? 1 : 0)
   const existingByPhone = new Map(existing.filter((i) => i.phone).map((i) => [normalizePhone(i.phone).phone || i.phone, i]))
@@ -141,6 +148,10 @@ export function validateGuests(rawRows, existing = []) {
     const lang = langRaw ? lookup(LANG_VALUES, langRaw) : 'am'
     if (lang === undefined) errors.push(`Language “${langRaw}” should be Amharic or English`)
 
+    const kindRaw = get('kind')
+    const kind = kindRaw ? lookup(KIND_VALUES, kindRaw) : defaultKind
+    if (kind === undefined) errors.push(`Invited to “${kindRaw}” should be Full, Church or Lunch`)
+
     let notes = get('notes')
     if (notes.length > 500) (notes = notes.slice(0, 500)), warnings.push('Notes cut to 500 characters')
 
@@ -154,7 +165,7 @@ export function validateGuests(rawRows, existing = []) {
     if (p.phone && !seenPhone.has(p.phone)) seenPhone.set(p.phone, line)
     if (key && !seenName.has(key)) seenName.set(key, line)
 
-    rows.push({ line, data: { name, phone: p.phone || '', lang: lang || 'am', notes }, errors, warnings, duplicate })
+    rows.push({ line, data: { name, phone: p.phone || '', lang: lang || 'am', notes, kind: kind || defaultKind }, errors, warnings, duplicate })
   })
 
   const summary = {
@@ -172,10 +183,10 @@ export async function downloadTemplate() {
   const { default: writeExcelFile } = await import('write-excel-file/browser')
   const head = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#D6E5DE' })
   const data = [
-    ['Name', 'Phone', 'Language', 'Notes'].map(head),
-    ['Abebe Kebede & Family', '0911223344', 'Amharic', 'Uncle'],
-    ['ትዕግስት ኃይሉ', '0922334455', 'Amharic', ''],
-    ['John Smith', '+14155550123', 'English', 'Colleague'],
+    ['Name', 'Phone', 'Language', 'Notes', 'Invited to'].map(head),
+    ['Abebe Kebede & Family', '0911223344', 'Amharic', 'Uncle', 'Full'],
+    ['ትዕግስት ኃይሉ', '0922334455', 'Amharic', '', 'Church'],
+    ['John Smith', '+14155550123', 'English', 'Colleague', 'Lunch'],
   ]
-  await writeExcelFile(data, { columns: [{ width: 28 }, { width: 16 }, { width: 12 }, { width: 24 }] }).toFile('guest-list-template.xlsx')
+  await writeExcelFile(data, { columns: [{ width: 28 }, { width: 16 }, { width: 12 }, { width: 24 }, { width: 14 }] }).toFile('guest-list-template.xlsx')
 }

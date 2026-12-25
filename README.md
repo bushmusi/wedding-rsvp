@@ -15,8 +15,8 @@ npm run build      # production build → dist/
 
 ## Customize
 
-1. **`src/config.js`**: names, date and time, schedule, venue and map pin, Telegram bot, email, music, photo paths.
-   The Ethiopian date and calendar are calculated automatically from `weddingDate`.
+1. **`src/config.js`**: names, the program and places, the three kinds of guest, Telegram bot, contacts, music, photo paths.
+   The Ethiopian date and calendar are calculated automatically from each kind's `date`.
 2. **Photos**: put your images in `public/assets/photos/` (`.jpg` or `.webp` work best) and update the paths in `config.js`.
 3. **Music**: in `src/config.js` set `music.youtube` to a YouTube video id (the part after `watch?v=`; the video must allow embedding), or put an mp3 in `public/assets/` and set `music.file: '/assets/song.mp3'`. The wedding-day contact (`dayContact`) and the footer credit (`developer`) are there too.
 4. **Wording**: everything else is in `src/locales/en.js` and `src/locales/am.js`.
@@ -40,6 +40,21 @@ npm run dev                               # site on :5173, API on :3001
 - Admin dashboard: http://localhost:5173/admin (password from `.env`)
 
 Data is stored in SQLite at `data/wedding.db` and voice notes in `data/voice/`. Back up the `data/` folder.
+
+## Three kinds of guest
+
+Each personal link belongs to one kind of invitation (`guestKinds` in `src/config.js`):
+
+| Kind | Day | Program | Places shown | Photo sharing |
+|---|---|---|---|---|
+| **Full program** | Sun, Jan 17 | Bride's home → Church → Dinner | Church + dinner venue | yes |
+| **Bride's home + church** | Sun, Jan 17 | Bride's home → Church | Church | yes |
+| **Lunch · Jan 21** | Thu, Jan 21 | Lunch | Yohannes Kitfo | no |
+
+The envelope, hero date, countdown, calendar, schedule, map, FAQ answer and the invitation message all follow the guest's kind.
+Links look the same for every kind (`/abebe-kebede`); the kind is stored privately and only shown in admin, so guests can't see or change it.
+The general link (the site without a name) shows the full program.
+In **Admin → Guests**, the tabs at the top show each kind; a guest added or imported while a tab is open gets that kind. Change a guest's kind under **Edit**.
 
 ## How invitations work
 

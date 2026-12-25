@@ -2,12 +2,14 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import TornEdge from './TornEdge'
+import { useEvent } from '../guest'
 
 const ROSE = 52
 
 export default function Schedule() {
-  const { t } = useTranslation()
-  const items = t('schedule.items', { returnObjects: true }) || []
+  const { t, i18n } = useTranslation()
+  const { schedule } = useEvent()
+  const items = i18n.language === 'am' ? schedule.am : schedule.en
   const listRef = useRef(null)
   const firstRef = useRef(null)
   const lastRef = useRef(null)

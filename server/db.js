@@ -86,6 +86,11 @@ if (getSettings().readable_links !== '1') {
   setSetting('readable_links', '1')
 }
 
+// Guest kinds (full program / bride's home + church / lunch): stored per invitation, private to admin
+if (!db.prepare('PRAGMA table_info(invites)').all().some((c) => c.name === 'kind')) {
+  db.exec("ALTER TABLE invites ADD COLUMN kind TEXT NOT NULL DEFAULT 'full'")
+}
+
 // One-time upgrade: seats, side, dietary and transport were removed. Each reply is now
 // a simple yes/no, so existing "yes" replies count as 1. (The old columns stay unused.)
 if (getSettings().simple_rsvp !== '1') {

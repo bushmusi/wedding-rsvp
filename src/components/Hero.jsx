@@ -1,14 +1,17 @@
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { config } from '../config'
+import { useEvent } from '../guest'
 import TornEdge from './TornEdge'
 
 export default function Hero() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { kind, dates } = useEvent()
+  const eyebrow = kind === 'lunch' ? t('hero.eyebrow_lunch') : t('hero.eyebrow')
   return (
     <section
       id="hero"
-      aria-label={t('hero.eyebrow')}
+      aria-label={eyebrow}
       className="relative flex flex-col justify-end items-center min-h-screen px-4 sm:px-6 pb-16 sm:pb-20 bg-white overflow-hidden select-none"
     >
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none flex justify-center items-center">
@@ -37,7 +40,7 @@ export default function Hero() {
           transition={{ duration: 0.7, delay: 0.1 }}
           className="font-display text-xs sm:text-[13px] font-bold tracking-[0.3em] uppercase text-[#F3E5C8] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
         >
-          {t('hero.eyebrow')}
+          {eyebrow}
         </motion.p>
         <motion.p
           initial={{ opacity: 0, y: 14 }}
@@ -45,7 +48,7 @@ export default function Hero() {
           transition={{ duration: 0.7, delay: 0.2 }}
           className="mt-1 font-display italic text-sm sm:text-base tracking-[0.08em] text-white/90 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]"
         >
-          {t('hero.date')}
+          {i18n.language === 'am' ? dates.amShort : dates.enShort}
         </motion.p>
         <motion.h1
           initial={{ opacity: 0, scale: 0.94 }}

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { config, weddingDate, ethDate, ETH_MONTHS, AM_WEEKDAYS_SHORT, googleCalendarLink, downloadIcs } from '../config'
+import { config, ETH_MONTHS, AM_WEEKDAYS_SHORT } from '../config'
+import { useEvent } from '../guest'
 import TornEdge from './TornEdge'
 
-function remaining() {
-  const ms = Math.max(0, weddingDate.getTime() - Date.now())
+function remaining(date) {
+  const ms = Math.max(0, date.getTime() - Date.now())
   return {
     days: Math.floor(ms / 86400000),
     hours: Math.floor((ms / 3600000) % 24),
@@ -15,13 +16,15 @@ function remaining() {
 }
 
 export default function Countdown() {
-  const { t } = useTranslation()
-  const [time, setTime] = useState(remaining)
+  const { t, i18n } = useTranslation()
+  const event = useEvent()
+  const [time, setTime] = useState(() => remaining(event.date))
 
   useEffect(() => {
-    const id = setInterval(() => setTime(remaining()), 1000)
+    setTime(remaining(event.date))
+    const id = setInterval(() => setTime(remaining(event.date)), 1000)
     return () => clearInterval(id)
-  }, [])
+  }, [event.date])
 
   const units = [
     { value: time.days, label: t('countdown.days') },
@@ -127,7 +130,7 @@ export default function Countdown() {
             }}
           >
             <p className="font-script text-[clamp(1.1rem,4.5vw,1.5rem)] leading-tight text-[#10261F] font-extrabold tracking-wide drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)]">
-              {t('countdown.date')}
+              {i18n.language === 'am' ? event.dates.amLong : event.dates.enLong}
             </p>
           </motion.div>
           <AddToCalendar />
@@ -143,6 +146,7 @@ export default function Countdown() {
 function Calendar() {
   const { t, i18n } = useTranslation()
   const isAm = i18n.language === 'am'
+  const { date: weddingDate, eth: ethDate, kind } = useEvent()
 
   let title, weekdays, daysInMonth, offset, highlight
   if (isAm) {
@@ -208,7 +212,7 @@ function Calendar() {
                   }}
                   transition={{ repeat: Infinity, duration: 2.8, ease: 'easeInOut' }}
                   className="relative flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 cursor-pointer group"
-                  title={t('calendar.ourDay')}
+                  title={kind === 'lunch' ? t('calendar.ourLunch') : t('calendar.ourDay')}
                 >
                   <svg viewBox="0 0 44 40" className="w-full h-full" aria-hidden="true">
                     <defs>
@@ -288,6 +292,7 @@ function Digits({ value }) {
 }
 
 function AddToCalendar() {
+  const { googleCalendarLink, downloadIcs } = useEvent()
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (

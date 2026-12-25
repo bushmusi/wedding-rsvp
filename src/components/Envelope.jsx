@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { config, dates } from '../config'
+import { config } from '../config'
 import { useGuest } from '../guest'
 
 const SERIF = "'Cormorant Garamond', Georgia, serif"
@@ -41,7 +41,7 @@ function GuestName({ name, mobile, color, delay = 0.5, play = true, duration = 1
 
 export default function Envelope({ onOpening, onOpen }) {
   const { t } = useTranslation()
-  const { invite } = useGuest()
+  const { invite, event, kindLoading } = useGuest()
   const guestName = invite?.name || ''
   const [opening, setOpening] = useState(false)
   const [flapBehind, setFlapBehind] = useState(false)
@@ -69,7 +69,8 @@ export default function Envelope({ onOpening, onOpen }) {
     setOpening(true)
   }
   const tapLabel = t('envelope.tapToOpen')
-  const date = dates.enDots
+  // Until a personal link has loaded we don't know which day it's for, so show no date yet
+  const date = kindLoading ? '\u00a0' : event.dates.enDots
 
   return (
     <AnimatePresence>

@@ -1,4 +1,4 @@
-import { config, dates, ethDate } from '../config'
+import { config, ethDate } from '../config'
 
 const p1 = config.partner1.am
 const p2 = config.partner2.am
@@ -13,7 +13,7 @@ export default {
   envelope: { monogram: config.initials.am, tapToOpen: 'ለመክፈት ይንኩ', invitation: 'የሰርግ ግብዣ', for: 'ልዩ ተጋባዥ' },
   hero: {
     eyebrow: 'የሰርግ ቀን',
-    date: dates.amShort,
+    eyebrow_lunch: 'የሰርግ ምሳ ግብዣ',
     names: `${p1}\nእና\n${p2}`,
     scrollDown: 'ወደ ታች ይውረዱ',
     verse: '«እግዚአብሔር ያጣመረውን እንግዲህ ሰው አይለየው።» — ማርቆስ 10፥9',
@@ -33,17 +33,15 @@ export default {
     hours: 'ሰዓታት',
     minutes: 'ደቂቃዎች',
     seconds: 'ሰከንዶች',
-    date: dates.amLong,
   },
-  calendar: { saveTheDate: 'ቀኑን ያስቀምጡ', ourDay: 'የሰርጋችን ቀን! 💍', add: 'ቀን መቁጠሪያ ላይ ያስቀምጡ', google: 'Google Calendar', ics: 'Apple / Outlook' },
+  calendar: { saveTheDate: 'ቀኑን ያስቀምጡ', ourDay: 'የሰርጋችን ቀን! 💍', ourLunch: 'የምሳ ግብዣችን! 🍽️', add: 'ቀን መቁጠሪያ ላይ ያስቀምጡ', google: 'Google Calendar', ics: 'Apple / Outlook' },
   nav: { hero: 'መነሻ', countdown: 'ቀን', location: 'ቦታ', rsvp: 'ማረጋገጫ', gallery: 'ፎቶዎች', faq: 'ጥያቄዎች' },
   share: { button: 'ግብዣውን ያጋሩ', copied: 'ሊንኩ ተቀድቷል!', text: 'ለሰርጋችን ተጋብዘዋል' },
-  schedule: { title: 'የፕሮግራም ዝርዝር', items: config.schedule.am },
+  schedule: { title: 'የፕሮግራም ዝርዝር' },
   location: {
     title: 'ቦታ',
-    venueName: config.venue.name.am,
-    address: config.venue.address.am,
     openInMaps: 'በካርታ ላይ ይክፈቱ',
+    noMap: 'ካርታው በቅርቡ ይገባል',
   },
   telegram: {
     title: 'ፎቶዎችዎን ያጋሩን!',
@@ -126,8 +124,14 @@ export default {
   faq: {
     eyebrow: 'ማወቅ ያለብዎት',
     title: 'ጥያቄዎች እና መልሶች',
+    // The first question's answer depends on the kind of invitation
+    arriveQ: 'መቼ መድረስ አለብኝ?',
+    arrive: {
+      full: 'ፕሮግራሙ ከሰዓት በ8 ሰዓት ሙሽሪት ቤት ይጀምራል። የቤተ ክርስቲያን ሥነ ሥርዓት ከ9 እስከ 11 ሰዓት፣ የእራት ፕሮግራም ደግሞ ከምሽቱ 12 እስከ 4 ሰዓት ነው።',
+      ceremony: 'ፕሮግራሙ ከሰዓት በ8 ሰዓት ሙሽሪት ቤት ይጀምራል፤ ከዚያም የቤተ ክርስቲያን ሥነ ሥርዓት ከ9 እስከ 11 ሰዓት ይካሄዳል።',
+      lunch: 'የምሳ ግብዣው ሐሙስ ጥር 13 ከቀኑ 6 እስከ 8 ሰዓት በዮሐንስ ክትፎ ይካሄዳል።',
+    },
     items: [
-      { q: 'መቼ መድረስ አለብኝ?', a: 'ፕሮግራሙ ከሰዓት በ8 ሰዓት ሙሽሪት ቤት ይጀምራል። የቤተ ክርስቲያን ሥነ ሥርዓት ከ9 እስከ 11 ሰዓት፣ የእራት ፕሮግራም ደግሞ ከምሽቱ 12 እስከ 4 ሰዓት ነው።' },
       { q: 'በቦታው የመኪና ማቆሚያ አለ?', a: 'አዎ፣ በቦታው የመኪና ማቆሚያ አለ።' },
       { q: 'በዕለቱ ማንን ማግኘት እችላለሁ?', a: `እባክዎ ለ${config.dayContact.name.am} በ${config.dayContact.phone} ይደውሉ።`, call: 'ይደውሉ' },
     ],
@@ -135,6 +139,8 @@ export default {
   remind: {
     invite: 'ሰላም {{name}}! 💍 {{couple}} በ{{date}} በሚደረገው ሰርጋቸው ላይ በደስታ ይጋብዝዎታል። እባክዎ የግል ግብዣዎን ከፍተው ምላሽ ይስጡ፦ {{link}}',
     reminder: 'ሰላም {{name}}፣ ለ{{couple}} ሰርግ ({{date}}) እስከ {{deadline}} ድረስ ምላሽ እንዲሰጡ በትህትና እናስታውስዎታለን። ግብዣዎ፦ {{link}}',
+    invite_lunch: 'ሰላም {{name}}! 🍽️ {{couple}} በ{{date}} በሚደረገው የሰርግ ምሳ ግብዣቸው ላይ በደስታ ይጋብዝዎታል። እባክዎ የግል ግብዣዎን ከፍተው ምላሽ ይስጡ፦ {{link}}',
+    reminder_lunch: 'ሰላም {{name}}፣ ለ{{couple}} የሰርግ ምሳ ግብዣ ({{date}}) እስከ {{deadline}} ድረስ ምላሽ እንዲሰጡ በትህትና እናስታውስዎታለን። ግብዣዎ፦ {{link}}',
   },
   footer: {
     verse: '«ከሁሉም በላይ ፍጹም የሚያስተሳስር ፍቅርን ልበሱ።» — ቆላስይስ 3፥14',

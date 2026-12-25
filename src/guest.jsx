@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { getInvite, getPublicConfig } from './api'
+import { eventFor } from './config'
 
 const GuestContext = createContext(null)
 
@@ -35,7 +36,14 @@ export function GuestProvider({ children }) {
     refresh()
   }, [refresh])
 
-  return <GuestContext.Provider value={{ code, invite, inviteError, settings, refresh }}>{children}</GuestContext.Provider>
+  // The kind of guest decides the date, program and places shown (the general link shows the full program).
+  // While a personal link is still loading we don't know the kind yet.
+  const kindLoading = !!code && !invite && !inviteError
+  const event = useMemo(() => eventFor(invite?.kind), [invite?.kind])
+
+  return <GuestContext.Provider value={{ code, invite, inviteError, settings, refresh, event, kindLoading }}>{children}</GuestContext.Provider>
 }
 
 export const useGuest = () => useContext(GuestContext)
+/** Date, program, places and calendar for this guest's kind of invitation. */
+export const useEvent = () => useContext(GuestContext).event

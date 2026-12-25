@@ -1,4 +1,4 @@
-import { config, dates } from '../config'
+import { config } from '../config'
 
 const p1 = config.partner1.en
 const p2 = config.partner2.en
@@ -13,7 +13,7 @@ export default {
   envelope: { monogram: config.initials.en, tapToOpen: 'Tap to open', invitation: 'Wedding Invitation', for: 'Specially invited' },
   hero: {
     eyebrow: 'Wedding Day',
-    date: dates.enShort,
+    eyebrow_lunch: 'Wedding Lunch',
     names: `${p1}\n&\n${p2}`,
     scrollDown: 'Scroll down',
     verse: '“Therefore what God has joined together, let no one separate.” — Mark 10:9',
@@ -33,17 +33,15 @@ export default {
     hours: 'Hours',
     minutes: 'Minutes',
     seconds: 'Seconds',
-    date: dates.enLong,
   },
-  calendar: { saveTheDate: 'Save the Date', ourDay: 'Our Wedding Day! 💍', add: 'Add to calendar', google: 'Google Calendar', ics: 'Apple / Outlook' },
+  calendar: { saveTheDate: 'Save the Date', ourDay: 'Our Wedding Day! 💍', ourLunch: 'Our Wedding Lunch! 🍽️', add: 'Add to calendar', google: 'Google Calendar', ics: 'Apple / Outlook' },
   nav: { hero: 'Home', countdown: 'Date', location: 'Venue', rsvp: 'RSVP', gallery: 'Photos', faq: 'FAQ' },
   share: { button: 'Share the invitation', copied: 'Link copied!', text: 'You are invited to our wedding' },
-  schedule: { title: 'Schedule of Events', items: config.schedule.en },
+  schedule: { title: 'Schedule of Events' },
   location: {
     title: 'Location',
-    venueName: config.venue.name.en,
-    address: config.venue.address.en,
     openInMaps: 'Open in Maps',
+    noMap: 'Map coming soon',
   },
   telegram: {
     title: 'Share Your Photos!',
@@ -126,8 +124,14 @@ export default {
   faq: {
     eyebrow: 'Good to Know',
     title: 'Questions & Answers',
+    // The first question's answer depends on the kind of invitation
+    arriveQ: 'What time should I arrive?',
+    arrive: {
+      full: "The day begins at the bride's home at 2 PM. The church ceremony is from 3 to 5 PM, and the dinner reception runs from 6 to 10 PM.",
+      ceremony: "The day begins at the bride's home at 2 PM, followed by the church ceremony from 3 to 5 PM.",
+      lunch: 'Lunch is on Thursday, January 21, from 12 to 2 PM at Yohannes Kitfo.',
+    },
     items: [
-      { q: 'What time should I arrive?', a: "The day begins at the bride's home at 2 PM. The church ceremony is from 3 to 5 PM, and the dinner reception runs from 6 to 10 PM." },
       { q: 'Is there parking at the venue?', a: 'Yes, parking is available at the venue.' },
       { q: 'Who do I contact on the day?', a: `Please call ${config.dayContact.name.en} on ${config.dayContact.phone}.`, call: 'Call' },
     ],
@@ -135,11 +139,13 @@ export default {
   remind: {
     invite: 'Selam {{name}}! 💍 With joy, {{couple}} invite you to their wedding on {{date}}. Please open your personal invitation and RSVP: {{link}}',
     reminder: 'Selam {{name}}, a gentle reminder to RSVP for {{couple}}\'s wedding on {{date}} by {{deadline}}. Your invitation: {{link}}',
+    invite_lunch: 'Selam {{name}}! 🍽️ With joy, {{couple}} invite you to their wedding lunch on {{date}}. Please open your personal invitation and RSVP: {{link}}',
+    reminder_lunch: 'Selam {{name}}, a gentle reminder to RSVP for {{couple}}\'s wedding lunch on {{date}} by {{deadline}}. Your invitation: {{link}}',
   },
   footer: {
     verse: '“And over all these virtues put on love, which binds them all together in perfect unity.” — Colossians 3:14',
     contactTitle: 'Questions?',
-    copyright: `© ${new Date(config.weddingDate).getFullYear()} ${p1} & ${p2}.`,
+    copyright: `© ${new Date(config.guestKinds.full.date).getFullYear()} ${p1} & ${p2}.`,
     social: 'Follow our journey',
     madeBy: 'Website by',
   },

@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { config } from '../config'
+import { useEvent } from '../guest'
 
 /** Accordion FAQ; one answer open at a time. */
 export default function Faq() {
   const { t } = useTranslation()
-  const items = t('faq.items', { returnObjects: true }) || []
+  const { kind } = useEvent()
+  const items = [{ q: t('faq.arriveQ'), a: t(`faq.arrive.${kind}`) }, ...(t('faq.items', { returnObjects: true }) || [])]
   const [open, setOpen] = useState(0)
   return (
     <section id="faq" className="relative bg-[#F4EEE6] px-4 sm:px-6 pt-16 sm:pt-20 pb-8 text-center">
