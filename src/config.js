@@ -147,8 +147,17 @@ const utc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 // Calendar files need \ , ; escaped in text values
 const icsText = (v) => String(v).replace(/[\\,;]/g, (c) => `\\${c}`)
 
-function venueOut(key) {
-  const v = config.venues[key]
+// over: places saved in Admin → Settings ({ church: {name_en, name_am, address_en, address_am, map, lat, lng} });
+// empty fields keep the values above.
+function venueOut(key, over) {
+  const base = config.venues[key]
+  const o = (over && over[key]) || {}
+  const v = {
+    ...base,
+    name: { en: o.name_en || base.name.en, am: o.name_am || o.name_en || base.name.am },
+    address: { en: o.address_en || base.address.en, am: o.address_am || o.address_en || base.address.am },
+    ...(o.map || o.lat != null ? { mapsLink: o.map || '', lat: o.lat ?? null, lng: o.lng ?? null } : {}),
+  }
   const hasPin = v.lat != null && v.lng != null
   return {
     key,
@@ -160,13 +169,14 @@ function venueOut(key) {
 
 const eventCache = new Map()
 /** Everything that depends on the kind of guest: date, schedule, places, calendar. */
-export function eventFor(kindKey) {
+export function eventFor(kindKey, over) {
   const kind = kindOf(kindKey)
-  if (eventCache.has(kind)) return eventCache.get(kind)
+  const cacheKey = `${kind}|${over ? JSON.stringify(over) : ''}`
+  if (eventCache.has(cacheKey)) return eventCache.get(cacheKey)
   const k = config.guestKinds[kind]
   const date = new Date(k.date)
   const eth = toEthiopian(date)
-  const venues = k.venues.map(venueOut)
+  const venues = k.venues.map((key) => venueOut(key, over))
   const end = new Date(date.getTime() + k.durationHours * 3600000)
   const title = `${config.partner1.en} & ${config.partner2.en} Wedding${kind === 'lunch' ? ' Lunch' : ''}`
   const place = venues.map((v) => `${v.name.en}, ${v.address.en}`).join(' / ')
@@ -203,7 +213,7 @@ export function eventFor(kindKey) {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     },
   }
-  eventCache.set(kind, ev)
+  eventCache.set(cacheKey, ev)
   return ev
 }
 

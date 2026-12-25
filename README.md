@@ -54,6 +54,7 @@ Each personal link belongs to one kind of invitation (`guestKinds` in `src/confi
 The envelope, hero date, countdown, calendar, schedule, map, FAQ answer and the invitation message all follow the guest's kind.
 Links look the same for every kind (`/abebe-kebede`); the kind is stored privately and only shown in admin, so guests can't see or change it.
 The general link (the site without a name) shows the full program.
+The church and the Jan 21 lunch place (name, address, Google Maps link) are set in **Admin → Settings → Places**; paste a Google Maps share link and the map pin is found automatically. Empty fields keep the defaults in `config.js`.
 In **Admin → Guests**, the tabs at the top show each kind; a guest added or imported while a tab is open gets that kind. Change a guest's kind under **Edit**.
 
 ## How invitations work

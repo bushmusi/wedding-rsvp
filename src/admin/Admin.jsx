@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { adminLogin, adminRequest, adminToken } from '../api'
-import { config, dates, weddingDate, KINDS } from '../config'
+import { config, dates, weddingDate, KINDS, eventFor } from '../config'
 import { inviteLink, shareTargets } from './share'
 import { downloadTemplate, MAX_ROWS, normalizePhone, parseDelimited, readGuestFile, validateGuests } from './guestImport'
 
@@ -1094,10 +1094,97 @@ function Wishes({ responses, reload, toast }) {
 }
 
 // ── settings ─────────────────────────────────────────────────
+// ── places (church, Jan 21 lunch) ───────────────────────────
+const VENUE_FORMS = [
+  { key: 'church', title: 'Church', shownTo: 'Shown to Full program and Bride\'s home + church guests' },
+  { key: 'lunch', title: 'Lunch · Jan 21', shownTo: 'Shown to Lunch guests' },
+]
+function VenueForm({ vkey, title, shownTo, saved, onSaved, toast }) {
+  const base = config.venues[vkey]
+  const fromSaved = (v = {}) => ({
+    name_en: v.name_en || '',
+    name_am: v.name_am || '',
+    address_en: v.address_en || '',
+    address_am: v.address_am || '',
+    map: v.map || '',
+    pin: v.lat != null ? `${v.lat}, ${v.lng}` : '',
+  })
+  const [f, setF] = useState(() => fromSaved(saved))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => setF(fromSaved(saved)), [saved])
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  // What guests see now (saved values, or the defaults from config.js)
+  const live = eventFor(vkey === 'lunch' ? 'lunch' : 'ceremony', { [vkey]: saved || {} }).venues.find((v) => v.key === vkey)
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setErr('')
+    try {
+      // A new link without a typed pin: let the server find the pin from the link
+      const linkChanged = f.map.trim() !== (saved?.map || '')
+      const body = { ...f, pin: linkChanged && f.pin === fromSaved(saved).pin ? '' : f.pin }
+      const d = await adminRequest('/settings', { method: 'PUT', body: JSON.stringify({ venues: { [vkey]: body } }) })
+      const v = d.config.venues[vkey]
+      onSaved(d)
+      toast(v.map && v.lat == null ? 'Saved. Couldn’t find the map pin in that link: add it under Map pin to show the map.' : 'Place saved')
+    } catch (e2) {
+      setErr(e2.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const field = (k, label, placeholder, extra = {}) => (
+    <div className={extra.wide ? 'sm:col-span-2' : ''}>
+      <label className="mb-1 block text-xs font-medium text-stone-700" htmlFor={`v-${vkey}-${k}`}>
+        {label}
+      </label>
+      <input id={`v-${vkey}-${k}`} className={input} value={f[k]} onChange={set(k)} placeholder={placeholder} dir="auto" />
+      {extra.hint && <p className="mt-1 text-xs text-stone-500">{extra.hint}</p>}
+    </div>
+  )
+  return (
+    <form onSubmit={submit} className="py-4 first:pt-0">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-stone-900">{title}</h3>
+        <span className="text-xs text-stone-500">{shownTo}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field('name_en', 'Name (English)', base.name.en)}
+        {field('name_am', 'Name (Amharic)', base.name.am)}
+        {field('address_en', 'Address (English)', base.address.en)}
+        {field('address_am', 'Address (Amharic)', base.address.am)}
+        {field('map', 'Google Maps link', 'https://maps.app.goo.gl/…', {
+          wide: true,
+          hint: 'In Google Maps, open the place, tap Share and copy the link. The map pin is found from the link.',
+        })}
+        {field('pin', 'Map pin (optional)', '9.0108, 38.7843', {
+          wide: true,
+          hint: 'Only if the map doesn’t appear: in Google Maps on a computer, right-click the place and click the numbers at the top to copy them.',
+        })}
+      </div>
+      {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button className={btnPrimary} disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+        <span className="text-xs text-stone-500">
+          Guests see: <b className="font-medium text-stone-700">{live.name.en}</b> · {live.address.en} · {live.mapsEmbed ? 'map shown' : live.mapsLink ? 'link only, no map' : '“Map coming soon”'}
+        </span>
+      </div>
+      {live.mapsEmbed && <iframe title={`${title} map`} src={live.mapsEmbed} className="mt-3 h-48 w-full rounded-lg border border-stone-200" loading="lazy" />}
+    </form>
+  )
+}
+
 function Settings({ reload, toast }) {
   const [s, setS] = useState(null)
+  const [venues, setVenues] = useState({})
   useEffect(() => {
-    adminRequest('/settings').then((d) => setS(d.settings))
+    adminRequest('/settings').then((d) => {
+      setS(d.settings)
+      setVenues(d.config.venues || {})
+    })
   }, [])
   if (!s) return <p className="text-stone-500">Loading…</p>
   const save = async (patch) => {
@@ -1117,6 +1204,27 @@ function Settings({ reload, toast }) {
   )
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <Card title="Places">
+          <p className="-mt-1 mb-3 text-xs text-stone-500">Empty fields keep the current wording. The dinner place (22, next to Yohannes Kitfo) is set in the code.</p>
+          <div className="divide-y divide-stone-100">
+            {VENUE_FORMS.map((v) => (
+              <VenueForm
+                key={v.key}
+                vkey={v.key}
+                title={v.title}
+                shownTo={v.shownTo}
+                saved={venues[v.key]}
+                toast={toast}
+                onSaved={(d) => {
+                  setVenues(d.config.venues)
+                  setS(d.settings)
+                }}
+              />
+            ))}
+          </div>
+        </Card>
+      </div>
       <Card title="RSVP rules">
         <div className="divide-y divide-stone-100">
           <div className="py-3">

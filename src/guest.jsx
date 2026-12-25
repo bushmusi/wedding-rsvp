@@ -39,7 +39,9 @@ export function GuestProvider({ children }) {
   // The kind of guest decides the date, program and places shown (the general link shows the full program).
   // While a personal link is still loading we don't know the kind yet.
   const kindLoading = !!code && !invite && !inviteError
-  const event = useMemo(() => eventFor(invite?.kind), [invite?.kind])
+  // Church and lunch places can be changed in admin (settings.venues)
+  const venues = settings?.venues
+  const event = useMemo(() => eventFor(invite?.kind, venues), [invite?.kind, venues])
 
   return <GuestContext.Provider value={{ code, invite, inviteError, settings, refresh, event, kindLoading }}>{children}</GuestContext.Provider>
 }

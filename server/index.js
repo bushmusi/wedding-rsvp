@@ -7,6 +7,7 @@ import { login, requireAdmin } from './auth.js'
 import { photoRoutes, photoAdminRoutes, scheduleQueue, LIMITS } from './photos.js'
 import { startBot, telegram } from './telegram.js'
 import { KINDS, kindOf } from '../src/config.js'
+import { EDITABLE_VENUES, getVenues, cleanVenue, saveVenue } from './venues.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -39,6 +40,7 @@ function publicConfig() {
     photoUpload: telegram.ready(),
     photoLimits: { files: LIMITS.filesPerBatch, fileMB: Math.round(LIMITS.fileBytes / 1048576) },
     telegramBot: telegram.username || null,
+    venues: getVenues(s),
   }
 }
 
@@ -310,8 +312,16 @@ app.get('/api/admin/export.csv', (req, res) => {
 })
 
 app.get('/api/admin/settings', (req, res) => res.json({ settings: getSettings(), config: publicConfig() }))
-app.put('/api/admin/settings', (req, res) => {
+app.put('/api/admin/settings', async (req, res) => {
   const b = req.body || {}
+  if (b.venues && typeof b.venues === 'object') {
+    for (const key of EDITABLE_VENUES) {
+      if (!b.venues[key]) continue
+      const { venue, error } = await cleanVenue(b.venues[key])
+      if (error) return res.status(400).json({ error })
+      saveVenue(key, venue)
+    }
+  }
   if (b.rsvp_deadline !== undefined) {
     const d = str(b.rsvp_deadline, 10)
     if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: 'Deadline must be YYYY-MM-DD' })
