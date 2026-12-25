@@ -11,3 +11,4 @@ docker-compose.yml
 Caddyfile
 docker-compose.build.yml
 .github
+preview-data
